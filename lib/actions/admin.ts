@@ -1,58 +1,82 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { query } from "@/lib/db";
 import { revalidatePath, revalidateTag } from "next/cache";
-
-// 1. Manage Registration Status
+import { cookies } from "next/headers";
+import { verifySessionToken, hashPassword } from "@/lib/auth-utils";
 import { sendApprovalEmail } from "@/lib/emails";
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 
 /**
  * Professional Auth Gate
  * Ensures only authenticated admins can perform these actions.
  */
-async function checkAuth() {
-  const supabase = await createClient();
-  const { data: { user }, error } = await supabase.auth.getUser();
+async function checkAuth(): Promise<string> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("session_token")?.value;
   
-  if (error || !user) {
+  if (!token) {
     throw new Error("Unauthorized: Administrative access required.");
   }
   
-  // Verify admin role in profile
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (!profile || profile.role !== "admin") {
-    // SECURITY FALLBACK: If profile is missing but the email is the primary admin email, allow access
-    if (user.email === 'idrisahmed@lincoln.edu.my') {
-       return supabase;
+  const payload = await verifySessionToken(token);
+  if (!payload || payload.role !== "admin") {
+    // SECURITY FALLBACK: If email is the primary admin email, verify from database directly
+    if (payload && payload.email === 'idrisahmed@lincoln.edu.my') {
+      return payload.userId;
     }
-    
-    throw new Error(`Forbidden: Insufficient privileges. Profile for user ${user.id} not found or not set to 'admin'.`);
+    throw new Error("Forbidden: Insufficient privileges.");
   }
 
-  return supabase;
+  return payload.userId;
 }
 
+// Helper to save files to the local file system
+async function saveFileLocally(file: File, subfolder: string): Promise<string> {
+  if (!file || file.size === 0) return "";
+  
+  const bytes = await file.arrayBuffer();
+  const buffer = Buffer.from(bytes);
+  
+  const uploadDir = path.join(process.cwd(), "public", "uploads", subfolder);
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+  
+  const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
+  const filename = `${Date.now()}_${safeName}`;
+  const filepath = path.join(uploadDir, filename);
+  
+  await fs.promises.writeFile(filepath, buffer);
+  return `/uploads/${subfolder}/${filename}`;
+}
+
+// 1. Manage Registration Status
 export async function updateRegistrationStatus(id: string, status: "Paid" | "Rejected" | "Pending") {
-  const supabase = await checkAuth();
+  await checkAuth();
 
   // 1. Update the status
-  const { data: updatedData, error } = await supabase
-    .from("registrations")
-    .update({ status })
-    .eq("id", id)
-    .select("full_name, email")
-    .single();
+  await query(
+    "UPDATE registrations SET status = ? WHERE id = ?",
+    [status, id]
+  );
 
-  if (error) throw error;
+  // 2. Fetch the registration info to send email
+  const regs = await query(
+    "SELECT full_name, email FROM registrations WHERE id = ?",
+    [id]
+  );
+  const updatedData = regs[0];
   
-  // 2. If status is Paid (Approved), send approval email
+  // 3. If status is Paid (Approved), send approval email
   if (status === "Paid" && updatedData) {
-    await sendApprovalEmail(updatedData.email, updatedData.full_name);
+    try {
+      await sendApprovalEmail(updatedData.email, updatedData.full_name);
+    } catch (emailErr) {
+      console.error("Failed to send approval email:", emailErr);
+    }
   }
 
   revalidatePath("/admin/registrations");
@@ -61,14 +85,18 @@ export async function updateRegistrationStatus(id: string, status: "Paid" | "Rej
 
 // 2. Update Homepage Content
 export async function updateHomepageContent(section: string, content: unknown) {
-  const supabase = await checkAuth();
-  const { error } = await supabase
-    .from("homepage_content")
-    .upsert({ section_name: section, content }, { onConflict: "section_name" });
+  await checkAuth();
 
-  if (error) return { success: false, error: error.message };
+  const contentStr = JSON.stringify(content);
+  const id = crypto.randomUUID();
 
-  // Bust the unstable_cache so the live homepage shows changes immediately
+  // MySQL Upsert using ON DUPLICATE KEY UPDATE
+  await query(
+    "INSERT INTO homepage_content (id, section_name, content) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE content = VALUES(content)",
+    [id, section, contentStr]
+  );
+
+  // Bust the unstable_cache
   revalidateTag("homepage_content", "max");
   revalidatePath("/", "layout");
   revalidatePath("/admin/content-manager", "page");
@@ -76,34 +104,29 @@ export async function updateHomepageContent(section: string, content: unknown) {
 }
 
 export async function getGalleryItems() {
-  const supabase = await createClient(); // Reading gallery items is okay for authenticated users
-  const { data, error } = await supabase
-    .from("gallery_items")
-    .select("*")
-    .order("created_at", { ascending: false });
-  
-  if (error) return [];
-  return data;
+  await checkAuth();
+  const data = await query("SELECT * FROM gallery_items ORDER BY created_at DESC");
+  return data || [];
 }
 
-export async function deleteGalleryItem(id: string, storagePath: string) {
-  const supabase = await checkAuth();
+export async function deleteGalleryItem(id: string, imageUrl: string) {
+  await checkAuth();
   
-  // 1. Delete from Storage
-  const { error: storageError } = await supabase.storage
-    .from("gallery")
-    .remove([storagePath]);
-  
-  if (storageError) return { success: false, error: storageError.message };
+  // 1. Delete from local Storage if it's a relative local URL
+  if (imageUrl.startsWith("/uploads/")) {
+    const localPath = path.join(process.cwd(), "public", imageUrl);
+    if (fs.existsSync(localPath)) {
+      try {
+        await fs.promises.unlink(localPath);
+      } catch (err) {
+        console.error("Failed to delete local file:", err);
+      }
+    }
+  }
 
   // 2. Delete from DB
-  const { error: dbError } = await supabase
-    .from("gallery_items")
-    .delete()
-    .eq("id", id);
+  await query("DELETE FROM gallery_items WHERE id = ?", [id]);
   
-  if (dbError) return { success: false, error: dbError.message };
-
   revalidatePath("/admin/gallery", "page");
   revalidatePath("/", "layout");
   revalidateTag("gallery_items", "max");
@@ -111,31 +134,18 @@ export async function deleteGalleryItem(id: string, storagePath: string) {
 }
 
 export async function uploadGalleryItem(formData: FormData) {
-  const supabase = await checkAuth();
+  await checkAuth();
   const file = formData.get("file") as File;
   const title = formData.get("title") as string;
   const year = formData.get("year") as string;
   
-  const fileName = `${Date.now()}-${file.name}`;
-  const { data: storageData, error: storageError } = await supabase.storage
-    .from("gallery")
-    .upload(fileName, file);
+  const publicPath = await saveFileLocally(file, "gallery");
 
-  if (storageError) return { success: false, error: storageError.message };
-
-  const { data: { publicUrl } } = supabase.storage
-    .from("gallery")
-    .getPublicUrl(fileName);
-
-  const { error: dbError } = await supabase
-    .from("gallery_items")
-    .insert({
-      caption: title,
-      year_tag: year,
-      image_url: publicUrl,
-    });
-
-  if (dbError) return { success: false, error: dbError.message };
+  const id = crypto.randomUUID();
+  await query(
+    "INSERT INTO gallery_items (id, caption, year_tag, image_url) VALUES (?, ?, ?, ?)",
+    [id, title, year, publicPath]
+  );
 
   revalidatePath("/admin/gallery", "page");
   revalidatePath("/", "layout");
@@ -144,14 +154,12 @@ export async function uploadGalleryItem(formData: FormData) {
 }
 
 export async function updateGalleryItem(id: string, caption: string, year_tag: string) {
-  const supabase = await checkAuth();
+  await checkAuth();
 
-  const { error } = await supabase
-    .from("gallery_items")
-    .update({ caption, year_tag })
-    .eq("id", id);
-
-  if (error) return { success: false, error: error.message };
+  await query(
+    "UPDATE gallery_items SET caption = ?, year_tag = ? WHERE id = ?",
+    [caption, year_tag, id]
+  );
 
   revalidatePath("/admin/gallery", "page");
   revalidateTag("gallery_items", "max");
@@ -159,43 +167,38 @@ export async function updateGalleryItem(id: string, caption: string, year_tag: s
 }
 
 export async function migrateLegacyGallery(filenames: string[]) {
-  const supabase = await checkAuth();
+  await checkAuth();
   const baseUrl = "https://admin.icshsm.org/wp-content/uploads/2026/01/";
   let successCount = 0;
   const errors: string[] = [];
+
+  const uploadDir = path.join(process.cwd(), "public", "uploads", "gallery");
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
 
   for (const filename of filenames) {
     try {
       // 1. Fetch from WP
       const wpResponse = await fetch(`${baseUrl}${filename}`);
       if (!wpResponse.ok) throw new Error(`WP Fetch Failed: ${wpResponse.statusText}`);
-      const blob = await wpResponse.blob();
       
-      // 2. Upload to Supabase
-      const storagePath = `migrated/${Date.now()}-${filename}`;
-      const { error: storageError } = await supabase.storage
-        .from("gallery")
-        .upload(storagePath, blob, {
-          contentType: "image/jpeg",
-          upsert: true
-        });
-
-      if (storageError) throw storageError;
-
-      const { data: { publicUrl } } = supabase.storage
-        .from("gallery")
-        .getPublicUrl(storagePath);
+      const arrayBuffer = await wpResponse.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      
+      // 2. Save locally
+      const localFileName = `migrated_${Date.now()}_${filename}`;
+      const localFilePath = path.join(uploadDir, localFileName);
+      await fs.promises.writeFile(localFilePath, buffer);
+      const publicPath = `/uploads/gallery/${localFileName}`;
 
       // 3. Insert Record
-      const { error: dbError } = await supabase
-        .from("gallery_items")
-        .insert({
-          caption: "ICSHSM 2026 Archive",
-          year_tag: "2024",
-          image_url: publicUrl,
-        });
+      const id = crypto.randomUUID();
+      await query(
+        "INSERT INTO gallery_items (id, caption, year_tag, image_url) VALUES (?, 'ICSHSM 2026 Archive', '2024', ?)",
+        [id, publicPath]
+      );
 
-      if (dbError) throw dbError;
       successCount++;
     } catch (err: any) {
       console.error(`Migration Failed for ${filename}:`, err);
@@ -210,31 +213,37 @@ export async function migrateLegacyGallery(filenames: string[]) {
 
 // 3. Delete Registration
 export async function deleteRegistration(id: string) {
-  const supabase = await checkAuth();
-  const { error } = await supabase.from("registrations").delete().eq("id", id);
+  await checkAuth();
+  await query("DELETE FROM registrations WHERE id = ?", [id]);
   
-  if (error) throw error;
   revalidatePath("/admin/registrations");
   return { success: true };
 }
 
 // 4. Update Abstract Status
 export async function updateAbstractStatus(id: string, status: "Paid" | "Rejected" | "Pending") {
-  const supabase = await checkAuth();
+  await checkAuth();
 
   // 1. Update the status
-  const { data: updatedData, error } = await supabase
-    .from("abstract_submissions")
-    .update({ status })
-    .eq("id", id)
-    .select("full_name, email")
-    .single();
+  await query(
+    "UPDATE abstract_submissions SET status = ? WHERE id = ?",
+    [status, id]
+  );
 
-  if (error) throw error;
+  // 2. Fetch abstract info to send email
+  const abstracts = await query(
+    "SELECT full_name, email FROM abstract_submissions WHERE id = ?",
+    [id]
+  );
+  const updatedData = abstracts[0];
   
-  // 2. If status is Paid (Approved), send approval email
+  // 3. If status is Paid (Approved), send approval email
   if (status === "Paid" && updatedData) {
-    await sendApprovalEmail(updatedData.email, updatedData.full_name);
+    try {
+      await sendApprovalEmail(updatedData.email, updatedData.full_name);
+    } catch (emailErr) {
+      console.error("Failed to send approval email:", emailErr);
+    }
   }
 
   revalidatePath("/admin/abstracts");
@@ -243,10 +252,9 @@ export async function updateAbstractStatus(id: string, status: "Paid" | "Rejecte
 
 // 5. Delete Abstract
 export async function deleteAbstract(id: string) {
-  const supabase = await checkAuth();
-  const { error } = await supabase.from("abstract_submissions").delete().eq("id", id);
+  await checkAuth();
+  await query("DELETE FROM abstract_submissions WHERE id = ?", [id]);
   
-  if (error) throw error;
   revalidatePath("/admin/abstracts");
   return { success: true };
 }
@@ -255,36 +263,24 @@ export async function deleteAbstract(id: string) {
 import { sendBulkNewsletter } from "@/lib/emails";
 
 export async function getNewsletterSubscribers() {
-  const supabase = await checkAuth();
-  const { data, error } = await supabase
-    .from("newsletter_subscribers")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) throw error;
-  return data;
+  await checkAuth();
+  const data = await query("SELECT * FROM newsletter_subscribers ORDER BY created_at DESC");
+  return data || [];
 }
 
 export async function sendNewsletterToAll(subject: string, content: string) {
-  const supabase = await checkAuth();
+  await checkAuth();
 
   // 1. Fetch all active subscribers
-  const { data: subscribers, error } = await supabase
-    .from("newsletter_subscribers")
-    .select("email")
-    .eq("status", "active");
+  const subscribers = await query(
+    "SELECT email FROM newsletter_subscribers WHERE status = 'active'"
+  );
 
-  if (error) throw error;
   if (!subscribers || subscribers.length === 0) {
     return { success: false, error: "No active subscribers found." };
   }
 
-  const emails = subscribers.map(s => s.email);
-
-  // 2. Send emails in batches (Resend limit is often 50-100 per request depending on plan)
-  // For now, we send to everyone in one go if list is small, or loop.
-  // Resend's `to` field can accept an array of up to 50 emails.
-  
+  const emails = subscribers.map((s: { email: string }) => s.email);
   const batchSize = 50;
   let successCount = 0;
 
@@ -302,15 +298,22 @@ export async function sendNewsletterToAll(subject: string, content: string) {
  */
 export async function updatePassword(newPassword: string) {
   try {
-    await checkAuth();
-    const supabase = await createClient();
-    const { error } = await supabase.auth.updateUser({
-      password: newPassword
-    });
-
-    if (error) {
-      return { error: error.message };
+    const userId = await checkAuth();
+    
+    // Enforce strength requirements (Warning 13)
+    if (newPassword.length < 8) {
+      return { error: "Password must be at least 8 characters long." };
     }
+    if (!/[A-Z]/.test(newPassword) || !/[a-z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+      return { error: "Password must contain uppercase, lowercase, and numeric characters." };
+    }
+
+    const hashedPassword = await hashPassword(newPassword);
+    
+    await query(
+      "UPDATE users SET encrypted_password = ? WHERE id = ?",
+      [hashedPassword, userId]
+    );
 
     return { success: "Password updated successfully." };
   } catch (error: any) {
@@ -322,23 +325,90 @@ export async function updatePassword(newPassword: string) {
  * 7. Conference Settings Management
  */
 export async function getConferenceSettings() {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("conference_settings")
-    .select("*");
-  
-  if (error) return [];
-  return data;
+  const data = await query("SELECT * FROM conference_settings");
+  // Ensure values are parsed JSON and key maps to key_name
+  return (data || []).map((s: any) => ({
+    id: s.id,
+    key: s.key_name,
+    value: typeof s.value === 'string' ? JSON.parse(s.value) : s.value,
+    updated_at: s.updated_at
+  }));
 }
 
 export async function updateConferenceSetting(key: string, value: any) {
-  const supabase = await checkAuth();
-  const { error } = await supabase
-    .from("conference_settings")
-    .upsert({ key, value }, { onConflict: "key" });
+  try {
+    await checkAuth();
+    
+    const valueStr = JSON.stringify(value);
+    const id = crypto.randomUUID();
 
-  if (error) return { success: false, error: error.message };
-  
-  revalidatePath("/", "layout");
-  return { success: true };
+    await query(
+      "INSERT INTO conference_settings (id, key_name, value) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+      [id, key, valueStr]
+    );
+    
+    revalidatePath("/", "layout");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error.message || error };
+  }
+}
+
+export async function getKeyMembers() {
+  const data = await query("SELECT * FROM key_members ORDER BY display_order ASC");
+  return data || [];
+}
+
+export async function saveKeyMember(id: string | null, memberData: any) {
+  try {
+    await checkAuth();
+    
+    if (id) {
+      await query(
+        "UPDATE key_members SET name = ?, credentials = ?, role = ?, institution = ?, image_url = ?, bio = ?, display_order = ? WHERE id = ?",
+        [
+          memberData.name,
+          memberData.credentials || null,
+          memberData.role,
+          memberData.institution || null,
+          memberData.image_url || null,
+          memberData.bio || null,
+          memberData.display_order || 0,
+          id
+        ]
+      );
+    } else {
+      const newId = crypto.randomUUID();
+      await query(
+        "INSERT INTO key_members (id, member_id, name, credentials, role, institution, image_url, bio, display_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        [
+          newId,
+          newId,
+          memberData.name,
+          memberData.credentials || null,
+          memberData.role,
+          memberData.institution || null,
+          memberData.image_url || null,
+          memberData.bio || null,
+          memberData.display_order || 0
+        ]
+      );
+    }
+    
+    revalidatePath("/key-members", "page");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error.message || error };
+  }
+}
+
+export async function deleteKeyMember(id: string) {
+  try {
+    await checkAuth();
+    await query("DELETE FROM key_members WHERE id = ?", [id]);
+    revalidatePath("/key-members", "page");
+    return { success: true };
+  } catch (error: any) {
+    return { success: false, error: error.message || error };
+  }
 }

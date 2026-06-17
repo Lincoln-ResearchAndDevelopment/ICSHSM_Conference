@@ -1,22 +1,16 @@
 import React from "react";
 import { FileText, RefreshCw, Download } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { query } from "@/lib/db";
 import { AbstractsTable } from "@/components/admin/features/AbstractsTable";
 
 export default async function AbstractsPage() {
-  const supabase = await createClient();
-  
-  // Fetch from the dedicated abstract_submissions table
-  const { data, error } = await supabase
-    .from("abstract_submissions")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Error fetching abstracts:", error);
+  let abstracts = [];
+  try {
+    const data = await query("SELECT * FROM abstract_submissions ORDER BY created_at DESC");
+    abstracts = data || [];
+  } catch (error) {
+    console.error("Error fetching abstracts from MySQL:", error);
   }
-
-  const abstracts = data || [];
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">

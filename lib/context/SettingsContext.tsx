@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { getConferenceSettings } from "@/lib/actions/admin";
 
 interface SettingsContextType {
   settings: Record<string, any>;
@@ -17,10 +17,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   const fetchSettings = async () => {
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase.from("conference_settings").select("*");
-      
-      if (error) throw error;
+      const data = await getConferenceSettings();
       
       const settingsMap = (data || []).reduce((acc: any, item: any) => {
         acc[item.key] = item.value;

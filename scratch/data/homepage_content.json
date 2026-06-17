@@ -1,0 +1,48 @@
+[
+  {
+    "id": "79c5cf71-e571-4e55-9bc8-944025dcaab0",
+    "section_name": "hero",
+    "content": {
+      "code": "ICSHSM 2026",
+      "date": "10th & 11th November 2026",
+      "title": "1st International Conference on Sustainable Healthcare and Health Systems Management",
+      "organizer": "Lincoln University College, Nigeria",
+      "video_url": "https://icetmtshs.lincoln.edu.my/wp-content/uploads/2023/11/Intro1.mp4",
+      "poster_url": "/hero.png"
+    },
+    "is_published": true,
+    "updated_at": "2026-04-07 17:56:58.730277+00"
+  },
+  {
+    "id": "8296b706-2327-4e7b-bfb6-be8d956c800d",
+    "section_name": "about",
+    "content": {
+      "title": "About ICSHSM 2026",
+      "venue": "Virtual Platform | Abuja, Nigeria Focal Point",
+      "description": "The 1st International Conference on Sustainable Healthcare and Health Systems Management (ICSHSM 2026) aims to serve as a premier global platform bringing together academicians, healthcare professionals, policymakers, researchers, and industry experts to explore innovative and sustainable solutions in healthcare delivery and health systems management."
+    },
+    "is_published": true,
+    "updated_at": "2026-04-07 17:56:58.730277+00"
+  },
+  {
+    "id": "0a09857c-f086-45b0-b88e-7cedbfdfb8f8",
+    "section_name": "fees",
+    "content": {
+      "rates": [
+        {
+          "type": "Delegates (Nigeria)",
+          "early": "₦45,000",
+          "normal": "₦45,000"
+        },
+        {
+          "type": "Delegates (International)",
+          "early": "USD 100",
+          "normal": "USD 100"
+        }
+      ],
+      "description": "Registration fees for delegates participating in the 1st International Conference on Sustainable Healthcare and Health Systems Management."
+    },
+    "is_published": true,
+    "updated_at": "2026-04-07 17:56:58.730277+00"
+  }
+]

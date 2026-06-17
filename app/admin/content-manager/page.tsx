@@ -1,21 +1,21 @@
 import React from "react";
-import { Layout, Globe, Search, PlusCircle, RefreshCw } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { Globe } from "lucide-react";
+import { query } from "@/lib/db";
 import { ContentManagerEditor } from "@/components/admin/features/ContentManagerEditor";
 
 export default async function ContentManagerPage() {
-  const supabase = await createClient();
-  
-  const { data, error } = await supabase
-    .from("homepage_content")
-    .select("section_name, content")
-    .order("section_name", { ascending: true });
-
-  if (error) {
-    console.error("Error fetching homepage content:", error);
+  let sections = [];
+  try {
+    const data = await query(
+      "SELECT section_name, content FROM homepage_content ORDER BY section_name ASC"
+    );
+    sections = (data || []).map((s: any) => ({
+      ...s,
+      content: typeof s.content === 'string' ? JSON.parse(s.content) : s.content
+    }));
+  } catch (error) {
+    console.error("Error fetching homepage content from MySQL:", error);
   }
-
-  const sections = data || [];
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">

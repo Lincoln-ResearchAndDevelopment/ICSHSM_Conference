@@ -1,0 +1,26 @@
+[
+  {
+    "id": "8eebabe0-86f0-427a-b787-15a516187895",
+    "email": "tchimezie475@gmail.com",
+    "full_name": "",
+    "avatar_url": "",
+    "role": "admin",
+    "updated_at": "2026-04-08 14:53:45.463842+00"
+  },
+  {
+    "id": "57eba074-c761-41b8-9e61-4f317688ee24",
+    "email": "chimeziechris475@outlook.com",
+    "full_name": "",
+    "avatar_url": "",
+    "role": "admin",
+    "updated_at": "2026-04-14 07:37:39.276001+00"
+  },
+  {
+    "id": "d95546e3-30fa-4d94-900b-cf1850b20505",
+    "email": "idrisahmed@lincoln.edu.my",
+    "full_name": "Administrator",
+    "avatar_url": null,
+    "role": "admin",
+    "updated_at": "2026-05-13 09:04:24.795512+00"
+  }
+]

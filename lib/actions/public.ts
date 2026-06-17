@@ -1,70 +1,90 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
-import { createAnonClient } from "@/lib/supabase/anon";
+import { query } from "@/lib/db";
 import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { sendSubmissionConfirmation, sendNewsletterWelcome } from "@/lib/emails";
 import { headers } from "next/headers";
 import crypto from "crypto";
+import fs from "fs";
+import path from "path";
 
-// Security Immune System: Internal helper to guard the body
+// Helper to save files to the local file system
+async function saveFileLocally(file: File, subfolder: string): Promise<string> {
+  if (!file || file.size === 0) return "";
+  
+  const bytes = await file.arrayBuffer();
+  const buffer = Buffer.from(bytes);
+  
+  const uploadDir = path.join(process.cwd(), "public", "uploads", subfolder);
+  if (!fs.existsSync(uploadDir)) {
+    fs.mkdirSync(uploadDir, { recursive: true });
+  }
+  
+  // Sanitize filename
+  const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
+  const filename = `${Date.now()}_${safeName}`;
+  const filepath = path.join(uploadDir, filename);
+  
+  await fs.promises.writeFile(filepath, buffer);
+  
+  // Return public URL path
+  return `/uploads/${subfolder}/${filename}`;
+}
+
+// Security Immune System: Internal rate limit check using MySQL
 async function checkRateLimit(type: string, email?: string) {
-  const supabase = createAnonClient();
   const headersList = await headers();
   const ip = headersList.get("x-forwarded-for") || "unknown";
   const ipHash = crypto.createHash("sha256").update(ip).digest("hex");
   
   // Look for events in the last 5 minutes
-  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-  
-  const { count, error } = await supabase
-    .from("security_events")
-    .select("*", { count: "exact", head: true })
-    .eq("event_type", "RateLimitAttempt")
-    .eq("ip_hash", ipHash)
-    .gt("created_at", fiveMinutesAgo);
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+  const formattedTime = fiveMinutesAgo.toISOString().slice(0, 19).replace('T', ' ');
 
-  if (error) {
-    console.error("Security system error:", error);
-    return false; // Fail safe (proceed but log)
-  }
+  const countResult = await query(
+    "SELECT COUNT(*) as count FROM security_events WHERE event_type = 'RateLimitAttempt' AND ip_hash = ? AND created_at > ?",
+    [ipHash, formattedTime]
+  );
+  
+  const count = countResult[0]?.count || 0;
 
   // Threshold: Max 5 attempts in 5 minutes
-  if (count && count >= 5) {
-    await supabase.from("security_events").insert({
-      event_type: "IrregularityDetected",
-      ip_hash: ipHash,
-      severity: "High",
-      details: { 
-        reason: "Rate limit exceeded (5 requests/5min)", 
-        form_type: type,
-        email_provided: email || "unknown"
-      }
-    });
+  if (count >= 5) {
+    await query(
+      "INSERT INTO security_events (id, event_type, ip_hash, severity, details) VALUES (?, 'IrregularityDetected', ?, 'High', ?)",
+      [
+        crypto.randomUUID(),
+        ipHash,
+        JSON.stringify({ 
+          reason: "Rate limit exceeded (5 requests/5min)", 
+          form_type: type,
+          email_provided: email || "unknown"
+        })
+      ]
+    );
     return true; // Blocked
   }
 
   // Log this attempt
-  await supabase.from("security_events").insert({
-    event_type: "RateLimitAttempt",
-    ip_hash: ipHash,
-    severity: "Low",
-    details: { form_type: type, email }
-  });
+  await query(
+    "INSERT INTO security_events (id, event_type, ip_hash, severity, details) VALUES (?, 'RateLimitAttempt', ?, 'Low', ?)",
+    [
+      crypto.randomUUID(),
+      ipHash,
+      JSON.stringify({ form_type: type, email })
+    ]
+  );
 
   return false;
 }
 
 // 1. Submit Registration
 export async function submitRegistration(formData: FormData) {
-  // Guard: Protect the heart from spam
   const emailVal = formData.get("Email") as string;
   const isBlocked = await checkRateLimit("Registration", emailVal);
   if (isBlocked) {
     return { error: "Suspicious activity detected. Please try again later. Our security system is monitoring this connection." };
   }
-
-  const supabase = await createClient();
 
   const fullName = formData.get("FullName") as string;
   const email = formData.get("Email") as string;
@@ -75,7 +95,7 @@ export async function submitRegistration(formData: FormData) {
   const abstractTitle = formData.get("AbstractTitle") as string;
   const submissionType = (formData.get("SubmissionType") as string) || "Participant";
 
-  // File Uploads (Abstract, Proof of Payment & ID)
+  // File Uploads
   const abstractFile = formData.get("AbstractUpload") as File;
   const paymentFile = formData.get("PaymentProofUpload") as File;
   const idFile = formData.get("EmployeeIdUpload") as File;
@@ -85,55 +105,41 @@ export async function submitRegistration(formData: FormData) {
   let idUrl = "";
 
   try {
-    // 1. Upload Abstract (for presenters)
+    // 1. Save Abstract (for presenters)
     if (abstractFile && abstractFile.size > 0) {
-      const { data, error } = await supabase.storage
-        .from("gallery")
-        .upload(`abstracts/${Date.now()}_${abstractFile.name}`, abstractFile);
-
-      if (error) throw error;
-      abstractUrl = data.path;
+      abstractUrl = await saveFileLocally(abstractFile, "abstracts");
     }
 
-    // 2. Upload Payment Proof
+    // 2. Save Payment Proof
     if (paymentFile && paymentFile.size > 0) {
-      const { data, error } = await supabase.storage
-        .from("gallery")
-        .upload(`registrations/payment_${Date.now()}_${paymentFile.name}`, paymentFile);
-
-      if (error) throw error;
-      paymentUrl = data.path;
+      paymentUrl = await saveFileLocally(paymentFile, "registrations");
     }
 
-    // 3. Upload ID Proof
+    // 3. Save ID Proof
     if (idFile && idFile.size > 0) {
-      const { data, error } = await supabase.storage
-        .from("gallery")
-        .upload(`registrations/id_${Date.now()}_${idFile.name}`, idFile);
-
-      if (error) throw error;
-      idUrl = data.path;
+      idUrl = await saveFileLocally(idFile, "registrations");
     }
 
     // 4. Save to Database
-    const { error: dbError } = await supabase.from("registrations").insert({
-      full_name: fullName,
-      email: email,
-      institution: affiliation,
-      submission_type: submissionType,
-      paper_title: abstractTitle,
-      abstract_url: abstractUrl,
-      payment_proof_url: paymentUrl,
-      status: "Pending",
-      metadata: {
-        alt_email: altEmail,
-        mobile_no: mobileNo,
-        attendance_mode: attendanceMode,
-        id_proof_url: idUrl,
-      },
-    });
-
-    if (dbError) throw dbError;
+    await query(
+      "INSERT INTO registrations (id, full_name, email, institution, submission_type, paper_title, abstract_url, payment_proof_url, status, metadata) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending', ?)",
+      [
+        crypto.randomUUID(),
+        fullName,
+        email,
+        affiliation,
+        submissionType,
+        abstractTitle || null,
+        abstractUrl || null,
+        paymentUrl || null,
+        JSON.stringify({
+          alt_email: altEmail,
+          mobile_no: mobileNo,
+          attendance_mode: attendanceMode,
+          id_proof_url: idUrl,
+        })
+      ]
+    );
 
     // 5. Send confirmation email
     try {
@@ -153,14 +159,11 @@ export async function submitRegistration(formData: FormData) {
 
 // 2. Submit Abstract
 export async function submitAbstract(formData: FormData) {
-  // Guard: Protect the mind of the conference
   const emailVal = formData.get("Email") as string;
   const isBlocked = await checkRateLimit("Abstract", emailVal);
   if (isBlocked) {
     return { error: "Suspicious activity detected. Please try again later." };
   }
-
-  const supabase = await createClient();
 
   const fullName = formData.get("FullName") as string;
   const email = formData.get("Email") as string;
@@ -172,28 +175,24 @@ export async function submitAbstract(formData: FormData) {
   let abstractUrl = "";
 
   try {
-    // 1. Upload Abstract
+    // 1. Save Abstract
     if (abstractFile && abstractFile.size > 0) {
-      const { data, error } = await supabase.storage
-        .from("gallery")
-        .upload(`abstracts/${Date.now()}_${abstractFile.name}`, abstractFile);
-
-      if (error) throw error;
-      abstractUrl = data.path;
+      abstractUrl = await saveFileLocally(abstractFile, "abstracts");
     }
 
-    // 2. Save to Dedicated Table
-    const { error: dbError } = await supabase.from("abstract_submissions").insert({
-      full_name: fullName,
-      email: email,
-      institution: affiliation,
-      paper_title: paperTitle,
-      abstract_url: abstractUrl,
-      mobile_no: mobileNo,
-      status: "Pending"
-    });
-
-    if (dbError) throw dbError;
+    // 2. Save to Database
+    await query(
+      "INSERT INTO abstract_submissions (id, full_name, email, institution, paper_title, abstract_url, mobile_no, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'Pending')",
+      [
+        crypto.randomUUID(),
+        fullName,
+        email,
+        affiliation,
+        paperTitle,
+        abstractUrl || null,
+        mobileNo || null
+      ]
+    );
 
     // 3. Send confirmation email
     try {
@@ -211,23 +210,19 @@ export async function submitAbstract(formData: FormData) {
   }
 }
 
-// 2. Submit Contact Form
+// 3. Submit Contact Form
 export async function submitContactForm(formData: FormData) {
-  // Guard: Protect the voice of the platform
   const emailVal = formData.get("email") as string;
   const isBlocked = await checkRateLimit("Contact", emailVal);
   if (isBlocked) {
     return { error: "Too many messages sent. Please wait before trying again." };
   }
-
-  const supabase = createAnonClient();
   
   const name = formData.get("name") as string;
   const email = formData.get("email") as string;
   const subject = formData.get("subject") as string;
   const message = formData.get("message") as string;
 
-  // Professional Validation
   if (!name || !email || !subject || !message) {
     return { error: "All fields are required." };
   }
@@ -237,14 +232,10 @@ export async function submitContactForm(formData: FormData) {
   }
 
   try {
-    const { error } = await supabase.from("contact_messages").insert({
-      name,
-      email,
-      subject,
-      message,
-    });
-
-    if (error) throw error;
+    await query(
+      "INSERT INTO contact_messages (id, name, email, subject, message) VALUES (?, ?, ?, ?, ?)",
+      [crypto.randomUUID(), name, email, subject, message]
+    );
     return { success: true };
   } catch (err) {
     console.error("Contact Form Error:", err);
@@ -252,63 +243,51 @@ export async function submitContactForm(formData: FormData) {
   }
 }
 
-// Internal fetcher — NOT exported, only called via cached wrapper below
+// Internal fetcher for homepage content
 async function _fetchHomepageContent() {
-  const supabase = createAnonClient();
-  const { data, error } = await supabase
-    .from("homepage_content")
-    .select("*")
-    .eq("is_published", true);
+  const data = await query("SELECT section_name, content FROM homepage_content WHERE is_published = TRUE");
+  if (!data || data.length === 0) return {};
 
-  if (error || !data) return {};
-
-  return data.reduce((acc: Record<string, unknown>, curr: { section_name: string; content: unknown }) => {
-    acc[curr.section_name] = curr.content;
+  return data.reduce((acc: Record<string, unknown>, curr: { section_name: string; content: any }) => {
+    // MySQL returns JSON columns as parsed objects automatically, but we parse if it's a string
+    const contentObj = typeof curr.content === 'string' ? JSON.parse(curr.content) : curr.content;
+    acc[curr.section_name] = contentObj;
     return acc;
   }, {});
 }
 
-// 2. Fetch Homepage Content — cached for 5 minutes at the server level.
-//    This eliminates the Supabase round-trip on every page load.
-//    Call revalidateHomepageCache() in the CMS admin action to bust the cache.
+// Fetch Homepage Content (cached for 5 minutes)
 export const getHomepageContent = unstable_cache(
   _fetchHomepageContent,
   ["homepage_content"],
   {
-    revalidate: 300, // 5 minutes
+    revalidate: 300,
     tags: ["homepage_content"],
   }
 );
 
-// 3. Bust the homepage cache — call this from admin CMS save actions
 export async function revalidateHomepageCache() {
   revalidateTag("homepage_content", "max");
 }
 
-// 4. Fetch Gallery Items — cached for performance
+// Internal fetcher for gallery items
 async function _fetchGalleryItems() {
-  const supabase = createAnonClient();
-  const { data, error } = await supabase
-    .from("gallery_items")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) return [];
-  return data;
+  const data = await query("SELECT * FROM gallery_items ORDER BY created_at DESC");
+  return data || [];
 }
 
+// Fetch Gallery Items (cached for 10 minutes)
 export const getGalleryItems = unstable_cache(
   _fetchGalleryItems,
   ["gallery_items"],
   {
-    revalidate: 600, // 10 minutes
+    revalidate: 600,
     tags: ["gallery_items"],
   }
 );
 
-// 5. Subscribe to Newsletter
+// 4. Subscribe to Newsletter
 export async function subscribeToNewsletter(email: string) {
-  // Guard: Protect from automated spam
   const isBlocked = await checkRateLimit("Newsletter", email);
   if (isBlocked) {
     return { error: "Too many attempts. Please try again later." };
@@ -318,26 +297,18 @@ export async function subscribeToNewsletter(email: string) {
     return { error: "Please provide a valid email address." };
   }
 
-  const supabase = createAnonClient();
-
   try {
     // 1. Check if already subscribed
-    const { data: existing } = await supabase
-      .from("newsletter_subscribers")
-      .select("id")
-      .eq("email", email)
-      .single();
-
-    if (existing) {
+    const existing = await query("SELECT id FROM newsletter_subscribers WHERE email = ?", [email]);
+    if (existing && existing.length > 0) {
       return { error: "You are already subscribed to our newsletter!" };
     }
 
     // 2. Insert new subscriber
-    const { error } = await supabase
-      .from("newsletter_subscribers")
-      .insert({ email });
-
-    if (error) throw error;
+    await query(
+      "INSERT INTO newsletter_subscribers (id, email) VALUES (?, ?)",
+      [crypto.randomUUID(), email]
+    );
 
     // 3. Send welcome email
     try {

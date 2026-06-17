@@ -4,6 +4,7 @@ import { keyMembersData } from "@/lib/data/keyMembersData";
 import { MemberCard } from "@/components/features/key-members/MemberCard";
 import { SquigglyLine } from "@/components/ui/SquigglyLine";
 import { Users } from "lucide-react";
+import { query } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: "Key Members | ICSHSM 2026",
@@ -11,17 +12,16 @@ export const metadata: Metadata = {
     "Meet the key members of the ICSHSM 2026 organizing committee — distinguished academics and leaders from Lincoln University College, Nigeria.",
 };
 
-import { createClient } from "@/lib/supabase/server";
-
 export default async function KeyMembersPage() {
-  const supabase = await createClient();
-  const { data: members, error } = await supabase
-    .from("key_members")
-    .select("*")
-    .order("display_order", { ascending: true });
+  let members = [];
+  try {
+    members = await query("SELECT * FROM key_members ORDER BY display_order ASC");
+  } catch (error) {
+    console.error("Error fetching key members from MySQL:", error);
+  }
 
   // Fallback to static data if DB fetch fails or is empty (for initial setup)
-  const displayMembers = (members && members.length > 0) ? members.map(m => ({
+  const displayMembers = (members && members.length > 0) ? members.map((m: any) => ({
     id: m.member_id || m.id,
     name: m.name,
     role: m.role,
@@ -60,7 +60,7 @@ export default async function KeyMembersPage() {
       {/* Members List */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">
         <div className="space-y-10">
-          {displayMembers.map((member, index) => (
+          {displayMembers.map((member: any, index: number) => (
             <MemberCard key={member.id} member={member} index={index} />
           ))}
         </div>

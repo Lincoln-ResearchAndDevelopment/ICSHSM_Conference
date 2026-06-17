@@ -1,55 +1,92 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { query } from "@/lib/db";
 
 export async function getDashboardStats() {
-  const supabase = await createClient();
+  try {
+    const [
+      totalRegsResult,
+      paidRegsResult,
+      totalAbsResult,
+      totalGalResult,
+      recentRegsResult,
+      irregCountResult,
+      recentIrregResult
+    ] = await Promise.all([
+      // 1. Total Registrations
+      query("SELECT COUNT(*) as count FROM registrations"),
+      // 2. Paid Submissions
+      query("SELECT COUNT(*) as count FROM registrations WHERE status = 'Paid'"),
+      // 3. Abstracts
+      query("SELECT COUNT(*) as count FROM abstract_submissions"),
+      // 4. Gallery Items
+      query("SELECT COUNT(*) as count FROM gallery_items"),
+      // 5. Recent Registrations
+      query("SELECT * FROM registrations ORDER BY created_at DESC LIMIT 5"),
+      // 6. Security Irregularities
+      query("SELECT COUNT(*) as count FROM security_events WHERE event_type = 'IrregularityDetected'"),
+      // 7. Recent Irregularities
+      query("SELECT * FROM security_events WHERE event_type = 'IrregularityDetected' ORDER BY created_at DESC LIMIT 5")
+    ]);
 
-  // Parallelize all Supabase calls
-  const [
-    { count: totalRegistrations, error: regError },
-    { count: paidSubmissions, error: paidError },
-    { count: totalAbstracts, error: absError },
-    { count: totalGallery, error: galError },
-    { data: recentRegistrations },
-    { count: irregularityCount, error: secError },
-    { data: recentIrregularities }
-  ] = await Promise.all([
-    // 1. Total Registrations
-    supabase.from("registrations").select("*", { count: "exact", head: true }),
-    // 2. Paid Submissions
-    supabase.from("registrations").select("*", { count: "exact", head: true }).eq("status", "Paid"),
-    // 3. Abstracts (Dedicated Submissions)
-    supabase.from("abstract_submissions").select("*", { count: "exact", head: true }),
-    // 4. Gallery Items
-    supabase.from("gallery_items").select("*", { count: "exact", head: true }),
-    // 5. Recent Registrations
-    supabase.from("registrations").select("*").order("created_at", { ascending: false }).limit(5),
-    // 6. Security Irregularities
-    supabase.from("security_events").select("*", { count: "exact", head: true }).eq("event_type", "IrregularityDetected"),
-    // 7. Recent Irregularities
-    supabase.from("security_events").select("*").eq("event_type", "IrregularityDetected").order("created_at", { ascending: false }).limit(5)
-  ]);
+    // Format metadata and other values if returned as string
+    const formatMetadata = (list: any[]) => {
+      return (list || []).map(item => {
+        const formatted = { ...item };
+        if (typeof formatted.metadata === 'string') {
+          try {
+            formatted.metadata = JSON.parse(formatted.metadata);
+          } catch (e) {}
+        }
+        if (typeof formatted.details === 'string') {
+          try {
+            formatted.details = JSON.parse(formatted.details);
+          } catch (e) {}
+        }
+        return formatted;
+      });
+    };
 
-  return {
-    stats: {
-      totalRegistrations: totalRegistrations || 0,
-      paidSubmissions: paidSubmissions || 0,
-      totalAbstracts: totalAbstracts || 0,
-      totalGallery: totalGallery || 0,
-      irregularityCount: irregularityCount || 0,
-    },
-    recentRegistrations: recentRegistrations || [],
-    recentIrregularities: recentIrregularities || [],
-    errors: { regError, paidError, absError, galError, secError }
-  };
+    return {
+      stats: {
+        totalRegistrations: totalRegsResult[0]?.count || 0,
+        paidSubmissions: paidRegsResult[0]?.count || 0,
+        totalAbstracts: totalAbsResult[0]?.count || 0,
+        totalGallery: totalGalResult[0]?.count || 0,
+        irregularityCount: irregCountResult[0]?.count || 0,
+      },
+      recentRegistrations: formatMetadata(recentRegsResult),
+      recentIrregularities: formatMetadata(recentIrregResult),
+      errors: {}
+    };
+  } catch (error: any) {
+    console.error("Failed to load dashboard stats:", error);
+    return {
+      stats: {
+        totalRegistrations: 0,
+        paidSubmissions: 0,
+        totalAbstracts: 0,
+        totalGallery: 0,
+        irregularityCount: 0,
+      },
+      recentRegistrations: [],
+      recentIrregularities: [],
+      errors: { mainError: error.message }
+    };
+  }
 }
 
 export async function getConferenceSettings() {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("conference_settings")
-    .select("*");
-  
-  return data || [];
+  try {
+    const data = await query("SELECT * FROM conference_settings");
+    return (data || []).map((s: any) => ({
+      id: s.id,
+      key: s.key_name,
+      value: typeof s.value === 'string' ? JSON.parse(s.value) : s.value,
+      updated_at: s.updated_at
+    }));
+  } catch (error) {
+    console.error("Failed to load conference settings:", error);
+    return [];
+  }
 }

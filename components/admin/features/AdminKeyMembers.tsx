@@ -6,24 +6,19 @@ import {
   Plus, 
   Search, 
   Filter, 
-  MoreVertical, 
   Edit2, 
   Trash2, 
-  ExternalLink,
-  ChevronRight,
-  UserPlus,
-  Loader2,
-  AlertCircle,
-  CheckCircle2,
-  X,
-  Camera,
-  GraduationCap,
-  Building,
-  Save,
-  ArrowLeft
+  Loader2, 
+  AlertCircle, 
+  CheckCircle2, 
+  X, 
+  Camera, 
+  GraduationCap, 
+  Building, 
+  Save 
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
-import { createClient } from "@/lib/supabase/client";
+import { getKeyMembers, saveKeyMember, deleteKeyMember } from "@/lib/actions/admin";
 
 interface KeyMember {
   id: string;
@@ -57,21 +52,14 @@ export function AdminKeyMembers() {
     display_order: 0
   });
 
-  const supabase = createClient();
-
   const fetchMembers = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from("key_members")
-        .select("*")
-        .order("display_order", { ascending: true });
-      
-      if (error) throw error;
+      const data = await getKeyMembers();
       setMembers(data || []);
     } catch (err: any) {
       console.error("Error fetching members:", err);
-      setError("Failed to load key members. Ensure the table exists in Supabase.");
+      setError("Failed to load key members from database.");
     } finally {
       setLoading(false);
     }
@@ -107,25 +95,18 @@ export function AdminKeyMembers() {
     setSuccess("");
 
     try {
-      if (editingMember) {
-        const { error } = await supabase
-          .from("key_members")
-          .update(formData)
-          .eq("id", editingMember.id);
-        if (error) throw error;
-        setSuccess("Member updated successfully!");
-      } else {
-        const { error } = await supabase
-          .from("key_members")
-          .insert([formData]);
-        if (error) throw error;
-        setSuccess("Member added successfully!");
-      }
+      const id = editingMember ? editingMember.id : null;
+      const result = await saveKeyMember(id, formData);
       
-      setIsModalOpen(false);
-      fetchMembers();
+      if (result.success) {
+        setSuccess(editingMember ? "Member updated successfully!" : "Member added successfully!");
+        setIsModalOpen(false);
+        fetchMembers();
+      } else {
+        throw new Error(result.error || "Save operation failed.");
+      }
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || "An error occurred.");
     } finally {
       setLoading(false);
     }
@@ -136,16 +117,15 @@ export function AdminKeyMembers() {
     
     setLoading(true);
     try {
-      const { error } = await supabase
-        .from("key_members")
-        .delete()
-        .eq("id", id);
-      
-      if (error) throw error;
-      setSuccess("Member deleted successfully!");
-      fetchMembers();
+      const result = await deleteKeyMember(id);
+      if (result.success) {
+        setSuccess("Member deleted successfully!");
+        fetchMembers();
+      } else {
+        throw new Error(result.error || "Delete operation failed.");
+      }
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || "An error occurred.");
     } finally {
       setLoading(false);
     }
@@ -285,7 +265,7 @@ export function AdminKeyMembers() {
               <div className="px-10 py-8 border-b border-gray-50 flex items-center justify-between bg-white sticky top-0 z-10">
                 <div className="flex items-center gap-4">
                   <div className={cn("p-3 rounded-2xl", editingMember ? "bg-blue-50 text-blue-600" : "bg-red-50 text-[#9b1d20]")}>
-                    {editingMember ? <Edit2 className="w-5 h-5" /> : <UserPlus className="w-5 h-5" />}
+                    <Users className="w-5 h-5" />
                   </div>
                   <div>
                     <h2 className="text-xl font-black text-gray-900 uppercase tracking-tight">
@@ -370,7 +350,7 @@ export function AdminKeyMembers() {
                       <input 
                         type="number" 
                         value={formData.display_order}
-                        onChange={(e) => setFormData({...formData, display_order: parseInt(e.target.value)})}
+                        onChange={(e) => setFormData({...formData, display_order: parseInt(e.target.value) || 0})}
                         className="w-full px-6 py-4 bg-gray-50 border border-gray-100 rounded-2xl font-bold focus:ring-4 focus:ring-red-100/30 transition-all" 
                       />
                     </div>

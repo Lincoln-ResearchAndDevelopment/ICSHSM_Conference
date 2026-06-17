@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { Loader2, Globe, Activity, ShieldCheck, Mail, Calendar, HelpCircle, Layout } from "lucide-react";
+import { Loader2, Activity, ShieldCheck, Calendar } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
-import { createClient } from "@/lib/supabase/client";
+import { updateConferenceSetting } from "@/lib/actions/admin";
 
 interface SystemToggleProps {
   initialRegistrationActive: boolean;
@@ -15,16 +15,16 @@ export function SystemToggles({ initialRegistrationActive, initialMaintenanceMod
   const [maintMode, setMaintMode] = useState(initialMaintenanceMode);
   const [loading, setLoading] = useState<string | null>(null);
 
-  const supabase = createClient();
-
   const handleToggle = async (key: string, value: boolean, setter: (v: boolean) => void) => {
     setLoading(key);
     try {
-      const { error } = await supabase
-        .from("conference_settings")
-        .upsert({ key, value: JSON.stringify(value) }, { onConflict: "key" });
-      
-      if (!error) setter(value);
+      const result = await updateConferenceSetting(key, value);
+      if (result.success) {
+        setter(value);
+      } else if (result.error) {
+        console.error(result.error);
+        alert(result.error);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -61,10 +61,10 @@ export function SystemToggles({ initialRegistrationActive, initialMaintenanceMod
                     {loading === 'registration_active' ? (
                        <Loader2 className="w-4 h-4 animate-spin text-white mx-auto" />
                     ) : (
-                      <div className={cn(
-                        "w-6 h-6 bg-white rounded-full shadow-lg transition-all duration-500 transform",
-                        regActive ? "translate-x-6" : "translate-x-0"
-                      )} />
+                       <div className={cn(
+                         "w-6 h-6 bg-white rounded-full shadow-lg transition-all duration-500 transform",
+                         regActive ? "translate-x-6" : "translate-x-0"
+                       )} />
                     )}
                  </button>
               </div>
@@ -85,10 +85,10 @@ export function SystemToggles({ initialRegistrationActive, initialMaintenanceMod
                     {loading === 'maintenance_mode' ? (
                        <Loader2 className="w-4 h-4 animate-spin text-white mx-auto" />
                     ) : (
-                      <div className={cn(
-                        "w-6 h-6 bg-white rounded-full shadow-lg transition-all duration-500 transform",
-                        maintMode ? "translate-x-6" : "translate-x-0"
-                      )} />
+                       <div className={cn(
+                         "w-6 h-6 bg-white rounded-full shadow-lg transition-all duration-500 transform",
+                         maintMode ? "translate-x-6" : "translate-x-0"
+                       )} />
                     )}
                  </button>
               </div>

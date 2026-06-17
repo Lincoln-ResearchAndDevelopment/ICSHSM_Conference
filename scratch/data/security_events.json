@@ -1,0 +1,178 @@
+[
+  {
+    "id": "211a0081-27fc-4105-9dc4-6b550841a061",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "e93521365@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 16:09:34.52652+00"
+  },
+  {
+    "id": "01c0f16c-953a-4719-bf8e-0c13721c8f8a",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "e93521365@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 15:35:23.453736+00"
+  },
+  {
+    "id": "35bbe704-9e61-4089-afce-59f483bec116",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "e93521365@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 15:07:34.91784+00"
+  },
+  {
+    "id": "d3fe93a5-1f6e-4159-a557-af876d32c4fe",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "chimeziechris475@outlook.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:43:04.763635+00"
+  },
+  {
+    "id": "d1c7392a-6268-4f64-9a08-0f7d1a4d834d",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "tchimezie475@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:41:09.305854+00"
+  },
+  {
+    "id": "61d879c6-4ee4-4cb7-9711-03e6e76e92b2",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "chimezietchris@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:40:44.587291+00"
+  },
+  {
+    "id": "76720c89-cd32-4e23-bd45-84ece40b704f",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "tchimezie475@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:28:48.064071+00"
+  },
+  {
+    "id": "a513b7cf-c161-43c4-ac56-5a098b5d544f",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "chimezietchris@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:27:41.353068+00"
+  },
+  {
+    "id": "1fb6bd96-de10-4baf-8502-39e795911897",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "chimezietchris@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:19:25.893733+00"
+  },
+  {
+    "id": "82366ee9-9756-4cd5-bd14-d5552d88ead9",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "chimezietchris@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:19:03.031058+00"
+  },
+  {
+    "id": "5f01f81f-dc5e-45d0-96f2-02da03671cee",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "chimezietchris@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:16:39.478212+00"
+  },
+  {
+    "id": "34f70af5-cafe-45a4-ac9b-3a9635d59d1a",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "chimezietchris@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:13:30.886079+00"
+  },
+  {
+    "id": "5cf9be31-9155-4fea-9336-93cc46a23311",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "chimezietchris@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:13:04.336495+00"
+  },
+  {
+    "id": "57c4bb85-e3c2-4e1f-a123-78a3106c203a",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "tchimezie475@gmail.com",
+      "form_type": "Newsletter"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 09:05:56.728504+00"
+  },
+  {
+    "id": "0dd0d0fc-5b33-413f-abe0-1f55c4d30207",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "chimezietchris@gmail.com",
+      "form_type": "Registration"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 08:25:46.901041+00"
+  },
+  {
+    "id": "76840854-a41e-4e6b-8163-286e068edcb2",
+    "event_type": "RateLimitAttempt",
+    "ip_hash": "eff8e7ca506627fe15dda5e0e512fcaad70b6d520f37cc76597fdb4f2d83a1a3",
+    "details": {
+      "email": "tchimezie475@gmail.com",
+      "form_type": "Registration"
+    },
+    "severity": "Low",
+    "created_at": "2026-05-13 01:13:15.127718+00"
+  }
+]

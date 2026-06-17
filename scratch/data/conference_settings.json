@@ -1,0 +1,45 @@
+[
+  {
+    "id": "658c9585-4e77-4638-839d-a4f62db60e8a",
+    "key_name": "registration_active",
+    "value": {
+      "active": true
+    },
+    "updated_at": "2026-04-07 17:56:58.730277+00"
+  },
+  {
+    "id": "6d1473c6-0728-4825-90f7-34e9c76ff483",
+    "key_name": "site_name",
+    "value": {
+      "name": "ICETMTSHS 2026"
+    },
+    "updated_at": "2026-04-07 17:56:58.730277+00"
+  },
+  {
+    "id": "f5e4ea5b-967d-45ca-b26c-ba46cb5a703e",
+    "key_name": "theme_color",
+    "value": {
+      "color": "#9b1d20"
+    },
+    "updated_at": "2026-04-07 17:56:58.730277+00"
+  },
+  {
+    "id": "f355689e-d219-45e3-af61-6e9ae7b14e81",
+    "key_name": "maintenance_mode",
+    "value": {
+      "enabled": false
+    },
+    "updated_at": "2026-04-14 04:01:27.423043+00"
+  },
+  {
+    "id": "97c33350-eecd-4e48-b3c1-8d48a79e1398",
+    "key_name": "bank_details",
+    "value": {
+      "bankName": "",
+      "swiftCode": "",
+      "accountName": "",
+      "accountNumber": ""
+    },
+    "updated_at": "2026-05-14 18:51:15.048191+00"
+  }
+]

@@ -1,21 +1,24 @@
 import React from "react";
 import { Download, RefreshCw } from "lucide-react";
-import { createClient } from "@/lib/supabase/server";
+import { query } from "@/lib/db";
 import { RegistrationsTable } from "@/components/admin/features/RegistrationsTable";
 
 export default async function RegistrationsPage() {
-  const supabase = await createClient();
-  
-  const { data, error } = await supabase
-    .from("registrations")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Error fetching registrations:", error);
+  let registrations = [];
+  try {
+    const data = await query("SELECT * FROM registrations ORDER BY created_at DESC");
+    registrations = (data || []).map((r: any) => {
+      const formatted = { ...r };
+      if (typeof formatted.metadata === 'string') {
+        try {
+          formatted.metadata = JSON.parse(formatted.metadata);
+        } catch (e) {}
+      }
+      return formatted;
+    });
+  } catch (error) {
+    console.error("Error fetching registrations from MySQL:", error);
   }
-
-  const registrations = data || [];
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
