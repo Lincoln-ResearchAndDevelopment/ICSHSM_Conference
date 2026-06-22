@@ -1,9 +1,21 @@
 "use server";
 
 import { query } from "@/lib/db";
+import { cookies } from "next/headers";
+import { verifySessionToken } from "@/lib/auth-utils";
+
+async function checkAuth(): Promise<string> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("session_token")?.value;
+  if (!token) throw new Error("Unauthorized");
+  const payload = await verifySessionToken(token);
+  if (!payload || payload.role !== "admin") throw new Error("Forbidden");
+  return payload.userId;
+}
 
 export async function getDashboardStats() {
   try {
+    await checkAuth();
     const [
       totalRegsResult,
       paidRegsResult,
@@ -78,6 +90,7 @@ export async function getDashboardStats() {
 
 export async function getConferenceSettings() {
   try {
+    await checkAuth();
     const data = await query("SELECT * FROM conference_settings");
     return (data || []).map((s: any) => ({
       id: s.id,

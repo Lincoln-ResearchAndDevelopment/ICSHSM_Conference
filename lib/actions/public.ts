@@ -12,6 +12,17 @@ import path from "path";
 async function saveFileLocally(file: File, subfolder: string): Promise<string> {
   if (!file || file.size === 0) return "";
   
+  // Only allow safe file types
+  const allowedExtensions = /\.(pdf|doc|docx|jpg|jpeg|png|gif|webp|svg|zip)$/i;
+  if (!allowedExtensions.test(file.name)) {
+    throw new Error("File type not allowed.");
+  }
+  
+  // Limit file size to 10MB
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("File too large. Maximum size is 10MB.");
+  }
+  
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
   
@@ -34,8 +45,11 @@ async function saveFileLocally(file: File, subfolder: string): Promise<string> {
 // Security Immune System: Internal rate limit check using MySQL
 async function checkRateLimit(type: string, email?: string) {
   const headersList = await headers();
-  const ip = headersList.get("x-forwarded-for") || "unknown";
-  const ipHash = crypto.createHash("sha256").update(ip).digest("hex");
+  const ip = headersList.get("x-forwarded-for") || headersList.get("x-real-ip") || "unknown";
+  const userAgent = headersList.get("user-agent") || "unknown";
+  const ipFingerprint = crypto.createHash("sha256")
+    .update(ip + userAgent)  // Include UA to prevent trivial header spoofing
+    .digest("hex");
   
   // Look for events in the last 5 minutes
   const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
@@ -43,7 +57,7 @@ async function checkRateLimit(type: string, email?: string) {
 
   const countResult = await query(
     "SELECT COUNT(*) as count FROM security_events WHERE event_type = 'RateLimitAttempt' AND ip_hash = ? AND created_at > ?",
-    [ipHash, formattedTime]
+    [ipFingerprint, formattedTime]
   );
   
   const count = countResult[0]?.count || 0;
@@ -54,7 +68,7 @@ async function checkRateLimit(type: string, email?: string) {
       "INSERT INTO security_events (id, event_type, ip_hash, severity, details) VALUES (?, 'IrregularityDetected', ?, 'High', ?)",
       [
         crypto.randomUUID(),
-        ipHash,
+        ipFingerprint,
         JSON.stringify({ 
           reason: "Rate limit exceeded (5 requests/5min)", 
           form_type: type,
@@ -70,7 +84,7 @@ async function checkRateLimit(type: string, email?: string) {
     "INSERT INTO security_events (id, event_type, ip_hash, severity, details) VALUES (?, 'RateLimitAttempt', ?, 'Low', ?)",
     [
       crypto.randomUUID(),
-      ipHash,
+      ipFingerprint,
       JSON.stringify({ form_type: type, email })
     ]
   );

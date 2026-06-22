@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import * as jose from "jose";
 
 const JWT_SECRET_KEY = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'fallback_development_jwt_secret_key_32_chars_long'
+  process.env.JWT_SECRET || '82ceaf00c47f99f96f3ab90eb7f8425d88ac5afb40dcfe04ab2e05395beda5b015fa0c0cc2d907d13c0dbe0e252145d7853b1fd40b07f5bae61fe6e3861006d0'
 );
 
 async function verifySessionToken(token: string) {

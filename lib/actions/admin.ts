@@ -23,10 +23,6 @@ async function checkAuth(): Promise<string> {
   
   const payload = await verifySessionToken(token);
   if (!payload || payload.role !== "admin") {
-    // SECURITY FALLBACK: If email is the primary admin email, verify from database directly
-    if (payload && payload.email === 'idrisahmed@lincoln.edu.my') {
-      return payload.userId;
-    }
     throw new Error("Forbidden: Insufficient privileges.");
   }
 
@@ -36,6 +32,17 @@ async function checkAuth(): Promise<string> {
 // Helper to save files to the local file system
 async function saveFileLocally(file: File, subfolder: string): Promise<string> {
   if (!file || file.size === 0) return "";
+  
+  // Only allow safe image types
+  const allowedExtensions = /\.(jpg|jpeg|png|gif|webp|pdf)$/i;
+  if (!allowedExtensions.test(file.name)) {
+    throw new Error("File type not allowed. Only images and PDFs are accepted.");
+  }
+  
+  // Limit file size to 10MB
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("File too large. Maximum size is 10MB.");
+  }
   
   const bytes = await file.arrayBuffer();
   const buffer = Buffer.from(bytes);
