@@ -1,74 +1,48 @@
-import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import * as jose from "jose";
+
+const JWT_SECRET_KEY = new TextEncoder().encode(
+  process.env.JWT_SECRET || '82ceaf00c47f99f96f3ab90eb7f8425d88ac5afb40dcfe04ab2e05395beda5b015fa0c0cc2d907d13c0dbe0e252145d7853b1fd40b07f5bae61fe6e3861006d0'
+);
+
+async function verifySessionToken(token: string) {
+  try {
+    const { payload } = await jose.jwtVerify(token, JWT_SECRET_KEY, {
+      algorithms: ['HS256'],
+    });
+    return payload;
+  } catch (error) {
+    return null;
+  }
+}
 
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({
-    request: {
-      headers: request.headers,
-    },
-  });
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return request.cookies.getAll();
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          );
-          response = NextResponse.next({
-            request: {
-              headers: request.headers,
-            },
-          });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          );
-        },
-      },
-    }
-  );
-
-  // 1. Get User Session
-  // Use getUser() but catch the "already used" error to prevent crashes during HMR/Race conditions
-  let user = null;
-  try {
-    const { data: { user: u }, error: userError } = await supabase.auth.getUser();
-    
-    if (userError) {
-      if (userError.message.includes("refresh_token_already_used")) {
-        // Token was rotated by another concurrent request. Get current session instead.
-        const { data: { session } } = await supabase.auth.getSession();
-        user = session?.user || null;
-      }
-    } else {
-      user = u;
-    }
-  } catch (err) {
-    console.error("Auth Middleware Error:", err);
+  const sessionToken = request.cookies.get("session_token")?.value;
+  
+  let userPayload = null;
+  if (sessionToken) {
+    userPayload = await verifySessionToken(sessionToken);
   }
 
   const { pathname } = request.nextUrl;
 
-  // 2. Auth Protection Logic
+  // Protect /admin routes
   if (pathname.startsWith("/admin")) {
     // Skip protection for login page
     if (pathname === "/admin/login") {
-      if (user) return NextResponse.redirect(new URL("/admin/dashboard", request.url));
-      return response;
+      if (userPayload && userPayload.role === "admin") {
+        return NextResponse.redirect(new URL("/admin/dashboard", request.url));
+      }
+      return NextResponse.next();
     }
 
-    // Protect all other /admin routes
-    if (!user) {
+    // Protect all other /admin routes - must be logged in and have admin role
+    if (!userPayload || userPayload.role !== "admin") {
       return NextResponse.redirect(new URL("/admin/login", request.url));
     }
   }
 
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {

@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
-  const width = searchParams.get('width') || '400';
-  const height = searchParams.get('height') || '300';
-  const text = searchParams.get('text') || 'Placeholder';
-
+  const width = Math.min(Math.max(parseInt(searchParams.get('width') || '400', 10) || 400, 50), 2000);
+  const height = Math.min(Math.max(parseInt(searchParams.get('height') || '300', 10) || 300, 50), 2000);
+  const text = (searchParams.get('text') || 'Placeholder')
+    .replace(/[<>&"']/g, '')  // Strip HTML/script injection
+    .slice(0, 200);            // Limit length
+  
   // Create a simple SVG placeholder
   const svg = `
     <svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg">
