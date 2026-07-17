@@ -58,14 +58,14 @@ export default async function KeyMembersPage() {
       </section>
 
       {/* Members List */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 mt-10">
         {displayMembers.length === 0 ? (
           <div className="text-center py-20 text-gray-400">
             <Users size={48} className="mx-auto mb-4 opacity-30" />
             <p className="text-lg font-medium">Key members will be announced soon.</p>
           </div>
         ) : (
-          <div className="space-y-10">
+          <div className="space-y-3">
             {displayMembers.map((member: any, index: number) => (
               <MemberCard key={member.id} member={member} index={index} />
             ))}
