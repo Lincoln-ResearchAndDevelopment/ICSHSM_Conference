@@ -337,3 +337,14 @@ export async function subscribeToNewsletter(email: string) {
     return { error: "Failed to subscribe. Please try again later." };
   }
 }
+
+// 5. Public Conference Settings (no auth required — used by SettingsContext on public pages)
+export async function getPublicConferenceSettings() {
+  const data = await query("SELECT * FROM conference_settings");
+  return (data || []).map((s: any) => ({
+    id: s.id,
+    key: s.key_name,
+    value: typeof s.value === 'string' ? JSON.parse(s.value) : s.value,
+    updated_at: s.updated_at
+  }));
+}

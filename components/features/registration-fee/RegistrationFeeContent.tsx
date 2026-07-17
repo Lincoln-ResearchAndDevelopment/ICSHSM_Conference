@@ -91,7 +91,7 @@ export const RegistrationFeeContent: React.FC = () => {
           <FeeCard
             category="Delegates"
             subCategory="Presenters and Participants"
-            localFee={settings?.registration_prices?.delegateLocal || "45,000"}
+            localFee={settings?.registration_prices?.delegateLocal || "100,000"}
             internationalFee={settings?.registration_prices?.delegateInt || "100"}
             iconType="delegate"
           />
@@ -100,7 +100,7 @@ export const RegistrationFeeContent: React.FC = () => {
           <FeeCard
             category="Research Scholar"
             subCategory="Including PhD Scholars"
-            localFee={settings?.registration_prices?.scholarLocal || "45,000"}
+            localFee={settings?.registration_prices?.scholarLocal || "100,000"}
             internationalFee={settings?.registration_prices?.scholarInt || "100"}
             iconType="scholar"
           />

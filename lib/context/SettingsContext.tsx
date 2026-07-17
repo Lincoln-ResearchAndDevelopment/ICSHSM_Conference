@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { getConferenceSettings } from "@/lib/actions/admin";
+import { getPublicConferenceSettings } from "@/lib/actions/public";
 
 interface SettingsContextType {
   settings: Record<string, any>;
@@ -17,7 +17,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
 
   const fetchSettings = async () => {
     try {
-      const data = await getConferenceSettings();
+      const data = await getPublicConferenceSettings();
       
       const settingsMap = (data || []).reduce((acc: any, item: any) => {
         acc[item.key] = item.value;

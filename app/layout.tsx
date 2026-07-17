@@ -14,7 +14,8 @@ export const metadata: Metadata = {
   // Use the local favicon.ico that already exists in /app — eliminates
   // two remote HTTP round-trips to the slow WordPress server on every page load.
   icons: {
-    icon: "/favicon.ico",
+    icon: "/logo.png",
+    apple: "/logo.png",
   },
 };
 
