@@ -1,8 +1,17 @@
 import React from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils/cn";
-import { KeyMember } from "@/lib/data/keyMembersData";
 import { Award } from "lucide-react";
+
+interface KeyMember {
+  id: string;
+  name: string;
+  credentials?: string;
+  role: string;
+  institution: string;
+  imageUrl: string;
+  bio: string;
+}
 
 interface MemberCardProps {
   member: KeyMember;

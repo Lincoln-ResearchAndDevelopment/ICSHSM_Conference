@@ -1,6 +1,5 @@
 import React from "react";
 import { Metadata } from "next";
-import { keyMembersData } from "@/lib/data/keyMembersData";
 import { MemberCard } from "@/components/features/key-members/MemberCard";
 import { SquigglyLine } from "@/components/ui/SquigglyLine";
 import { Users } from "lucide-react";
@@ -13,23 +12,24 @@ export const metadata: Metadata = {
 };
 
 export default async function KeyMembersPage() {
-  let members = [];
+  let members: any[] = [];
   try {
     members = await query("SELECT * FROM key_members ORDER BY display_order ASC");
   } catch (error) {
-    console.error("Error fetching key members from MySQL:", error);
+    console.error("Error fetching key members:", error);
   }
 
-  // Fallback to static data if DB fetch fails or is empty (for initial setup)
-  const displayMembers = (members && members.length > 0) ? members.map((m: any) => ({
-    id: m.member_id || m.id,
-    name: m.name,
-    role: m.role,
-    institution: m.institution,
-    imageUrl: m.image_url,
-    bio: m.bio,
-    credentials: m.credentials
-  })) : keyMembersData;
+  const displayMembers = (members && members.length > 0)
+    ? members.map((m: any) => ({
+        id: m.member_id || m.id,
+        name: m.name,
+        role: m.role,
+        institution: m.institution,
+        imageUrl: m.image_url,
+        bio: m.bio,
+        credentials: m.credentials,
+      }))
+    : [];
 
   return (
     <div className="bg-white min-h-screen pb-20">
@@ -59,11 +59,18 @@ export default async function KeyMembersPage() {
 
       {/* Members List */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 mt-14">
-        <div className="space-y-10">
-          {displayMembers.map((member: any, index: number) => (
-            <MemberCard key={member.id} member={member} index={index} />
-          ))}
-        </div>
+        {displayMembers.length === 0 ? (
+          <div className="text-center py-20 text-gray-400">
+            <Users size={48} className="mx-auto mb-4 opacity-30" />
+            <p className="text-lg font-medium">Key members will be announced soon.</p>
+          </div>
+        ) : (
+          <div className="space-y-10">
+            {displayMembers.map((member: any, index: number) => (
+              <MemberCard key={member.id} member={member} index={index} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
