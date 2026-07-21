@@ -37,6 +37,13 @@ const nextConfig: NextConfig = {
 
   // Allow HMR and Dev resources from local network IP
   allowedDevOrigins: ["192.168.0.194", "localhost:3000"],
+
+  // Keep server-only packages out of SSR/client bundles — they are only
+  // needed when server actions actually run, not during page rendering.
+  // Without this, mysql2/nodemailer/resend (and their deps) get pulled
+  // into every page's SSR chunk because Server Actions imported by
+  // "use client" components are resolved at build time.
+  serverExternalPackages: ["mysql2", "nodemailer", "resend"],
 };
 
 export default nextConfig;
