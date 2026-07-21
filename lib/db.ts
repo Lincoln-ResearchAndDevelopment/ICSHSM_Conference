@@ -1,24 +1,21 @@
 import mysql from 'mysql2/promise';
 import { query as mockQuery, getDbPool as getMockPool } from '@/lib/db.mock';
 
-let pool: mysql.Pool;
+let pool: mysql.Pool | null = null;
 let useMock = false;
 
-// Auto-detect: use mock if no MySQL env vars are set
-function isMockMode(): boolean {
+function shouldUseMock(): boolean {
   if (useMock) return true;
-  const hasMysqlConfig = process.env.MYSQL_HOST || process.env.MYSQL_DATABASE;
+  const hasMysqlConfig = !!(process.env.MYSQL_HOST || process.env.MYSQL_DATABASE);
   if (!hasMysqlConfig) {
-    console.log('[DB] No MySQL config found — using in-memory mock database for local dev');
+    console.log('[DB] No MySQL config found — using in-memory mock database');
     useMock = true;
   }
   return useMock;
 }
 
 export function getDbPool(): mysql.Pool | ReturnType<typeof getMockPool> {
-  if (isMockMode()) {
-    return getMockPool();
-  }
+  if (shouldUseMock()) return getMockPool();
 
   if (!pool) {
     const host = process.env.MYSQL_HOST || 'localhost';
@@ -37,18 +34,32 @@ export function getDbPool(): mysql.Pool | ReturnType<typeof getMockPool> {
       connectionLimit: 10,
       queueLimit: 0,
       enableKeepAlive: true,
-      keepAliveInitialDelay: 0
+      keepAliveInitialDelay: 0,
+      connectTimeout: 5000, // fail fast — don't hang on bad connection
     });
   }
   return pool;
 }
 
 export async function query<T = any>(sql: string, params?: any[]): Promise<T> {
-  if (isMockMode()) {
-    return mockQuery<T>(sql, params);
-  }
+  if (shouldUseMock()) return mockQuery<T>(sql, params);
 
-  const dbPool = getDbPool() as mysql.Pool;
-  const [results] = await dbPool.execute(sql, params);
-  return results as T;
+  try {
+    const dbPool = getDbPool() as mysql.Pool;
+    const [results] = await dbPool.execute(sql, params);
+    return results as T;
+  } catch (err: any) {
+    // Auto-fallback: if MySQL is unreachable, switch to mock so the app
+    // doesn't crash. Logs once so the admin knows to fix MySQL.
+    if (!useMock) {
+      console.error(
+        `[DB] MySQL query failed: ${err.message || err}. ` +
+        `Switching to in-memory mock database for the rest of this process. ` +
+        `Check MYSQL_HOST/MYSQL_DATABASE env vars and that the MySQL server is running.`
+      );
+      useMock = true;
+      return mockQuery<T>(sql, params);
+    }
+    throw err; // already in mock mode — propagate the real error
+  }
 }
