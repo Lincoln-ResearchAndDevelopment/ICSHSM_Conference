@@ -15,6 +15,14 @@ import {
 import { cn } from "@/lib/utils/cn";
 import { updateAbstractStatus, deleteAbstract } from "@/lib/actions/admin";
 
+/** Resolve stored file path to a valid public URL. */
+function fileUrl(storedPath: string | undefined | null): string {
+  if (!storedPath) return "";
+  if (storedPath.startsWith("http")) return storedPath;
+  if (storedPath.startsWith("/uploads/")) return storedPath;
+  return `/uploads/${storedPath}`;
+}
+
 interface AbstractSubmission {
   id: string;
   full_name: string;
@@ -114,7 +122,7 @@ export function AbstractsTable({ initialData }: { initialData: AbstractSubmissio
                 <td className="px-6 py-6 text-center">
                   {abs.abstract_url ? (
                     <a 
-                      href={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery/${abs.abstract_url}`}
+                      href={fileUrl(abs.abstract_url)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-2 px-4 py-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-[#9b1d20] hover:text-white transition-all shadow-sm text-[10px] font-black uppercase tracking-widest"

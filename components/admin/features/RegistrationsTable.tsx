@@ -1,15 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { 
-  Search, 
-  Filter, 
-  Download, 
-  MoreHorizontal, 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  ExternalLink, 
+import {
+  Search,
+  Download,
+  CheckCircle2,
+  XCircle,
+  ExternalLink,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -25,10 +22,23 @@ interface Registration {
   institution: string;
   submission_type: string;
   paper_title: string;
+  abstract_url?: string;
   payment_proof_url: string;
   status: string;
   created_at: string;
   metadata?: any;
+}
+
+/**
+ * Resolve a stored file path to a valid public URL.
+ * Handles both local /uploads/... and legacy Supabase paths.
+ */
+function fileUrl(storedPath: string | undefined | null): string {
+  if (!storedPath) return "";
+  if (storedPath.startsWith("http")) return storedPath;
+  if (storedPath.startsWith("/uploads/")) return storedPath;
+  // Legacy: raw filename stored — prepend default path
+  return `/uploads/${storedPath}`;
 }
 
 export function RegistrationsTable({ initialData }: { initialData: Registration[] }) {
@@ -38,11 +48,11 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
   const [activeTab, setActiveTab] = useState<"all" | "presenter" | "participant">("all");
 
   const filteredData = data.filter(item => {
-    const matchesSearch = item.full_name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+    const matchesSearch = item.full_name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.institution.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesTab = activeTab === "all" || 
+
+    const matchesTab = activeTab === "all" ||
       item.submission_type.toLowerCase() === activeTab;
 
     return matchesSearch && matchesTab;
@@ -70,7 +80,7 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
   };
 
   const handleExportCSV = () => {
-    const headers = ["Full Name", "Email", "Institution", "Submission Type", "Abstract Title", "Abstract URL", "Status", "Date"];
+    const headers = ["Full Name", "Email", "Institution", "Submission Type", "Abstract URL", "Payment URL", "Status", "Date"];
     const csvContent = [
       headers.join(","),
       ...filteredData.map(item => [
@@ -78,8 +88,8 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
         `"${item.email}"`,
         `"${item.institution}"`,
         `"${item.submission_type}"`,
-        `"${item.paper_title || ""}"`,
-        `"${(item as any).abstract_url ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery/${(item as any).abstract_url}` : ""}"`,
+        `"${fileUrl(item.abstract_url)}"`,
+        `"${fileUrl(item.payment_proof_url)}"`,
         `"${item.status}"`,
         `"${new Date(item.created_at).toLocaleDateString()}"`
       ].join(","))
@@ -115,7 +125,7 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex bg-gray-100 p-1.5 rounded-2xl mr-4">
-            <button 
+            <button
               onClick={() => setActiveTab("all")}
               className={cn(
                 "px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
@@ -124,7 +134,7 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
             >
               All
             </button>
-            <button 
+            <button
               onClick={() => setActiveTab("presenter")}
               className={cn(
                 "px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
@@ -133,7 +143,7 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
             >
               Abstracts
             </button>
-            <button 
+            <button
               onClick={() => setActiveTab("participant")}
               className={cn(
                 "px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
@@ -143,7 +153,7 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
               Registrations
             </button>
           </div>
-          <button 
+          <button
             onClick={handleExportCSV}
             className="flex items-center gap-2 px-6 py-4 bg-[#9b1d20] text-white rounded-[1.25rem] font-bold text-sm shadow-lg shadow-red-900/20 hover:scale-105 transition-all duration-300"
           >
@@ -189,9 +199,9 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
                   <p className="text-xs font-bold text-gray-600 leading-relaxed max-w-[200px]">{reg.institution}</p>
                 </td>
                 <td className="px-6 py-6 text-center">
-                  {(reg as any).abstract_url ? (
-                    <a 
-                      href={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery/${(reg as any).abstract_url}`}
+                  {reg.abstract_url ? (
+                    <a
+                      href={fileUrl(reg.abstract_url)}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 p-2 bg-blue-50 text-blue-600 rounded-xl hover:bg-blue-600 hover:text-white transition-all shadow-sm text-xs font-bold"
@@ -206,8 +216,8 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
                 <td className="px-6 py-6">
                   <div className="flex justify-center">
                     {reg.payment_proof_url ? (
-                      <a 
-                        href={`${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/gallery/${reg.payment_proof_url}`}
+                      <a
+                        href={fileUrl(reg.payment_proof_url)}
                         target="_blank"
                         rel="noreferrer"
                         className="p-3 bg-red-50 text-[#9b1d20] rounded-2xl hover:bg-[#9b1d20] hover:text-white transition-all shadow-sm group/link"
@@ -240,7 +250,7 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
                 </td>
                 <td className="px-8 py-6 text-right">
                   <div className="flex items-center justify-end gap-2 opacity-0 group-hover/row:opacity-100 transition-all transform translate-x-2 group-hover:translate-x-0">
-                    <button 
+                    <button
                       onClick={() => handleStatusUpdate(reg.id, 'Paid')}
                       disabled={loadingId === reg.id}
                       className="p-2.5 bg-emerald-50 text-emerald-600 rounded-xl hover:bg-emerald-500 hover:text-white transition-all shadow-sm"
@@ -248,7 +258,7 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
                     >
                       <CheckCircle2 className="w-4 h-4" />
                     </button>
-                    <button 
+                    <button
                       onClick={() => handleStatusUpdate(reg.id, 'Rejected')}
                       disabled={loadingId === reg.id}
                       className="p-2.5 bg-amber-50 text-amber-600 rounded-xl hover:bg-amber-500 hover:text-white transition-all shadow-sm"
@@ -256,7 +266,7 @@ export function RegistrationsTable({ initialData }: { initialData: Registration[
                     >
                       <XCircle className="w-4 h-4" />
                     </button>
-                    <button 
+                    <button
                       onClick={() => handleDelete(reg.id)}
                       className="p-2.5 bg-gray-50 text-gray-400 rounded-xl hover:bg-red-500 hover:text-white transition-all shadow-sm"
                       title="Delete Entry"
