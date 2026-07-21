@@ -1,74 +1,99 @@
+/**
+ * ICSHSM 2026 — Email Module
+ *
+ * Uses Resend (resend.com) as the primary transport. Free tier: 100 emails/day.
+ * Set RESEND_API_KEY in your .env to enable.
+ *
+ * Gmail SMTP is available as fallback but requires:
+ *   1. 2-Factor Authentication enabled on the Google account
+ *   2. An "App Password" generated at https://myaccount.google.com/apppasswords
+ *   3. GMAIL_USER + GMAIL_APP_PASSWORD set in .env
+ *
+ * For production, Resend is strongly recommended — it's purpose-built for
+ * transactional email and doesn't require Gmail workarounds.
+ *
+ * Sign up: https://resend.com (free: 100 emails/day, $20/mo for 50k/month)
+ */
+
 import nodemailer from 'nodemailer';
 import { Resend } from 'resend';
 
+// ── Resend (primary) ──────────────────────────────────────────
 const resendKey = process.env.RESEND_API_KEY;
 const isResendEnabled = !!(resendKey && !resendKey.includes("PASTE_YOUR") && resendKey !== "");
 const resend = isResendEnabled ? new Resend(resendKey) : null;
 
-// Lazy transporter — only created when needed, won't crash at import time
+// ── Gmail SMTP (fallback) — lazy, avoids import-time crash ───
 let _transporter: nodemailer.Transporter | null | undefined;
 function getTransporter(): nodemailer.Transporter | null {
   if (_transporter === undefined) {
     const user = process.env.GMAIL_USER;
     const pass = process.env.GMAIL_APP_PASSWORD;
     if (!user || !pass || user === "dev@localhost") {
-      console.warn("[Email] Gmail credentials missing or in dev mode — email sending disabled");
+      console.warn("[Email] Gmail not configured — set GMAIL_USER and GMAIL_APP_PASSWORD in .env");
       _transporter = null;
     } else {
       _transporter = nodemailer.createTransport({
         service: "gmail",
         auth: { user, pass },
       });
+      console.log(`[Email] Gmail SMTP configured for ${user}`);
     }
   }
   return _transporter;
 }
 
-const SENDER_EMAIL = process.env.GMAIL_USER || "idrisahmed@lincoln.edu.my";
+const SENDER_EMAIL = process.env.GMAIL_USER || "noreply@icshsm.org";
 
+// ── Unified send ──────────────────────────────────────────────
 interface SendEmailParams {
   to: string;
   subject: string;
   html: string;
 }
 
-/**
- * Unified email sending function.
- * Tries Resend first (if enabled), falls back to Gmail SMTP on failure.
- */
 async function sendEmail({ to, subject, html }: SendEmailParams) {
+  // Try Resend first
   if (isResendEnabled && resend) {
     try {
-      const fromEmail = "onboarding@resend.dev";
       const { error } = await resend.emails.send({
-        from: `ICSHSM 2026 <${fromEmail}>`,
+        from: `ICSHSM 2026 <noreply@icshsm.org>`,
         to: [to],
         subject,
         html,
       });
-      if (error) {
-        throw error;
-      }
+      if (error) throw error;
       return { success: true };
-    } catch (err) {
-      console.warn("Resend email sending failed, trying Gmail SMTP fallback:", err);
+    } catch (err: any) {
+      console.warn("[Email] Resend failed:", err.message || err);
     }
   }
 
-  // Gmail SMTP Fallback
+  // Fallback to Gmail SMTP
   const transporter = getTransporter();
   if (!transporter) {
-    console.warn(`[Email] Cannot send "${subject}" to ${to} — no email transport configured`);
-    return { success: false, error: "Email transport not configured" };
+    const msg = "[Email] No email transport configured. " +
+      "Set RESEND_API_KEY or GMAIL_USER+GMAIL_APP_PASSWORD in .env. " +
+      "Email NOT sent.";
+    console.warn(msg);
+    return { success: false, error: msg };
   }
-  await transporter.sendMail({
-    from: `"ICSHSM 2026" <${SENDER_EMAIL}>`,
-    to,
-    subject,
-    html,
-  });
-  return { success: true };
+
+  try {
+    await transporter.sendMail({
+      from: `"ICSHSM 2026" <${SENDER_EMAIL}>`,
+      to,
+      subject,
+      html,
+    });
+    return { success: true };
+  } catch (err: any) {
+    console.error("[Email] Gmail SMTP failed:", err.message || err);
+    return { success: false, error: err.message || "SMTP error" };
+  }
 }
+
+// ── Public API ────────────────────────────────────────────────
 
 export async function sendApprovalEmail(to: string, fullName: string) {
   try {
@@ -87,8 +112,8 @@ export async function sendApprovalEmail(to: string, fullName: string) {
     `;
     return await sendEmail({ to, subject: "Registration Approved - ICSHSM 2026", html });
   } catch (error: any) {
-    console.error('Approval Email Error:', error);
-    return { success: false, error: error.message || error };
+    console.error('[Email] Approval error:', error);
+    return { success: false, error: error.message };
   }
 }
 
@@ -110,8 +135,8 @@ export async function sendSubmissionConfirmation(to: string, fullName: string, i
     const subject = isAbstract ? `Abstract Received - ${fullName}` : `Registration Received - ${fullName}`;
     return await sendEmail({ to, subject, html });
   } catch (error: any) {
-    console.error('Submission Email Error:', error);
-    return { success: false, error: error.message || error };
+    console.error('[Email] Confirmation error:', error);
+    return { success: false, error: error.message };
   }
 }
 
@@ -129,21 +154,19 @@ export async function sendNewsletterWelcome(to: string) {
     `;
     return await sendEmail({ to, subject: "Welcome to ICSHSM 2026 Newsletter", html });
   } catch (error: any) {
-    console.error('Newsletter Welcome Error:', error);
-    return { success: false, error: error.message || error };
+    console.error('[Email] Newsletter error:', error);
+    return { success: false, error: error.message };
   }
 }
 
 export async function sendBulkNewsletter(subject: string, html: string, recipients: string[]) {
   try {
-    // Gmail limits bulk emails, so we send them one by one or in small batches
     for (const to of recipients) {
       await sendEmail({ to, subject, html });
     }
     return { success: true };
   } catch (error: any) {
-    console.error('Bulk Newsletter Error:', error);
-    return { success: false, error: error.message || error };
+    console.error('[Email] Bulk error:', error);
+    return { success: false, error: error.message };
   }
 }
-
