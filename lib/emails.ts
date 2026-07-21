@@ -5,14 +5,24 @@ const resendKey = process.env.RESEND_API_KEY;
 const isResendEnabled = !!(resendKey && !resendKey.includes("PASTE_YOUR") && resendKey !== "");
 const resend = isResendEnabled ? new Resend(resendKey) : null;
 
-// Create a reusable transporter using Gmail SMTP
-const transporter = nodemailer.createTransport({
-  service: 'gmail',
-  auth: {
-    user: process.env.GMAIL_USER,
-    pass: process.env.GMAIL_APP_PASSWORD,
-  },
-});
+// Lazy transporter — only created when needed, won't crash at import time
+let _transporter: nodemailer.Transporter | null | undefined;
+function getTransporter(): nodemailer.Transporter | null {
+  if (_transporter === undefined) {
+    const user = process.env.GMAIL_USER;
+    const pass = process.env.GMAIL_APP_PASSWORD;
+    if (!user || !pass || user === "dev@localhost") {
+      console.warn("[Email] Gmail credentials missing or in dev mode — email sending disabled");
+      _transporter = null;
+    } else {
+      _transporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: { user, pass },
+      });
+    }
+  }
+  return _transporter;
+}
 
 const SENDER_EMAIL = process.env.GMAIL_USER || "idrisahmed@lincoln.edu.my";
 
@@ -29,7 +39,6 @@ interface SendEmailParams {
 async function sendEmail({ to, subject, html }: SendEmailParams) {
   if (isResendEnabled && resend) {
     try {
-      // Resend sandbox defaults to onboarding@resend.dev unless domain is verified
       const fromEmail = "onboarding@resend.dev";
       const { error } = await resend.emails.send({
         from: `ICSHSM 2026 <${fromEmail}>`,
@@ -47,6 +56,11 @@ async function sendEmail({ to, subject, html }: SendEmailParams) {
   }
 
   // Gmail SMTP Fallback
+  const transporter = getTransporter();
+  if (!transporter) {
+    console.warn(`[Email] Cannot send "${subject}" to ${to} — no email transport configured`);
+    return { success: false, error: "Email transport not configured" };
+  }
   await transporter.sendMail({
     from: `"ICSHSM 2026" <${SENDER_EMAIL}>`,
     to,
