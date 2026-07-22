@@ -68,12 +68,12 @@ export function Sidebar() {
       {/* Branding */}
       <div className="p-8 border-b border-white/10">
         <Link href="/admin/dashboard" className="flex items-center gap-3 group">
-          <div className="p-2 bg-white rounded-xl group-hover:scale-105 transition-transform duration-300">
-             <div className="w-8 h-8 flex items-center justify-center text-[#9b1d20] font-black text-xl">C</div>
+          <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center overflow-hidden group-hover:scale-105 transition-transform duration-300 flex-shrink-0">
+            <img src="/logo.png" alt="ICSHSM 2026" className="w-8 h-8 object-contain" />
           </div>
           <div>
-            <h1 className="text-xl font-bold tracking-tight leading-none">ConferenceOS</h1>
-            <p className="text-[10px] text-red-200 mt-1 uppercase tracking-widest font-semibold">Admin Panel v1.0</p>
+            <h1 className="text-lg font-bold tracking-tight leading-none">ICSHSM 2026</h1>
+            <p className="text-[10px] text-red-200 mt-1 uppercase tracking-widest font-semibold">Admin Panel</p>
           </div>
         </Link>
       </div>
