@@ -165,7 +165,7 @@ export default function RegistrationSection({ feesData }: { feesData?: FeesConte
               🌍 USD Payment — Online
             </p>
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-[#0BA4DB] rounded-2xl flex items-center justify-center flex-shrink-0">
+              <div className="w-12 h-12 bg-[#9b1d20] rounded-2xl flex items-center justify-center flex-shrink-0">
                 <CreditCard size={22} className="text-white" />
               </div>
               <div>
@@ -195,7 +195,7 @@ export default function RegistrationSection({ feesData }: { feesData?: FeesConte
               href="https://paystack.shop/pay/luconf"
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full flex items-center justify-center gap-2 px-8 py-5 bg-[#0BA4DB] text-white rounded-2xl font-black text-sm uppercase tracking-widest shadow-xl shadow-blue-500/20 hover:shadow-2xl hover:shadow-blue-500/30 hover:-translate-y-0.5 active:scale-[0.98] transition-all group/btn"
+              className="w-full flex items-center justify-center gap-2 px-8 py-5 bg-[#9b1d20] text-white rounded-2xl font-black text-sm uppercase tracking-widest shadow-xl shadow-red-900/20 hover:shadow-2xl hover:-translate-y-0.5 active:scale-[0.98] transition-all group/btn"
             >
               <CreditCard size={18} />
               Pay Now with Paystack

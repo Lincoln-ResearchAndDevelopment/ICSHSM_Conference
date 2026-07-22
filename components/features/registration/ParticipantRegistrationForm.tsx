@@ -1,7 +1,7 @@
 "use client";
 import React, { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Send, UploadCloud, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { Send, UploadCloud, CheckCircle2, AlertCircle, Loader2, Copy, Check, ExternalLink, CreditCard, Globe } from "lucide-react";
 import { submitRegistration } from "@/lib/actions/public";
 import { useSettings } from "@/lib/context/SettingsContext";
 
@@ -9,7 +9,9 @@ export const ParticipantRegistrationForm: React.FC = () => {
   const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [selectedFiles, setSelectedFiles] = useState<{ id?: string, payment?: string }>({});
-  
+  const [currency, setCurrency] = useState<"NGN" | "USD">("NGN");
+  const [copied, setCopied] = useState(false);
+
   const { settings } = useSettings();
   const bankDetails = settings?.bank_details || {
     bankName: "Zenith Bank",
@@ -29,19 +31,25 @@ export const ParticipantRegistrationForm: React.FC = () => {
     e.preventDefault();
     setStatus("loading");
     setErrorMessage(null);
-    
+
     const formData = new FormData(e.currentTarget);
     formData.append("SubmissionType", "Participant");
-    formData.append("AttendanceMode", "Online"); // Auto-set for virtual conference
+    formData.append("AttendanceMode", "Online");
 
     const result = await submitRegistration(formData);
-    
+
     if (result.success) {
       setStatus("success");
     } else {
       setErrorMessage(result.error || "Submission failed. Please check your data.");
       setStatus("error");
     }
+  };
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(bankDetails.accountNumber);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   if (status === "success") {
@@ -54,9 +62,9 @@ export const ParticipantRegistrationForm: React.FC = () => {
         <p className="max-w-md mx-auto text-sm font-medium leading-relaxed opacity-80">
           Thank you for registering. We will review your payment proof and send a confirmation email shortly.
         </p>
-        <Button 
-          className="mt-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-10 py-4 rounded-2xl transition-all hover:scale-105" 
-          variant="secondary" 
+        <Button
+          className="mt-6 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-10 py-4 rounded-2xl transition-all hover:scale-105"
+          variant="secondary"
           onClick={() => {
             setStatus("idle");
             setSelectedFiles({});
@@ -80,7 +88,7 @@ export const ParticipantRegistrationForm: React.FC = () => {
         </div>
       )}
 
-      {/* ── Payment Guide for Lazy Users ── */}
+      {/* ── Payment Guide ── */}
       <div className="mb-10 bg-gray-50 rounded-3xl p-6 md:p-8 border border-gray-100">
         <h3 className="text-sm font-black uppercase tracking-[0.2em] text-[#9b1d20] mb-6 flex items-center gap-2">
           Registration Protocol
@@ -89,7 +97,7 @@ export const ParticipantRegistrationForm: React.FC = () => {
           <div className="flex flex-col gap-2">
             <span className="w-6 h-6 rounded-full bg-[#9b1d20] text-white flex items-center justify-center font-black text-xs">1</span>
             <span className="font-bold text-gray-900">TRANSFER</span>
-            <span className="text-gray-500 text-xs">Pay registration fee to the official Zenith Bank account.</span>
+            <span className="text-gray-500 text-xs">{currency === "NGN" ? "Pay registration fee to the official bank account." : "Pay registration fee via Paystack online."}</span>
           </div>
           <div className="flex flex-col gap-2">
             <span className="w-6 h-6 rounded-full bg-gray-900 text-white flex items-center justify-center font-black text-xs">2</span>
@@ -102,46 +110,118 @@ export const ParticipantRegistrationForm: React.FC = () => {
             <span className="text-gray-500 text-xs">Upload the receipt below and complete this form.</span>
           </div>
         </div>
-        
-        <div className="bg-[#9b1d20] text-white p-6 rounded-[2rem] shadow-xl relative overflow-hidden group/card max-w-lg mx-auto">
-           <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl group-hover/card:bg-white/20 transition-all duration-700" />
-           <p className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60 mb-2">Official Payment Account</p>
-           <h3 className="text-xl font-black mb-4 tracking-tight">{bankDetails.bankName}</h3>
-           <div className="space-y-3">
+
+        {/* Currency Toggle */}
+        <div className="flex items-center justify-center gap-2 mb-6">
+          <div className="flex bg-white p-1.5 rounded-2xl shadow-sm">
+            <button
+              type="button"
+              onClick={() => setCurrency("NGN")}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                currency === "NGN"
+                  ? "bg-[#9b1d20] text-white shadow-lg"
+                  : "text-gray-500 hover:text-gray-700"
+              }`}
+            >
+              🇳🇬 Naira
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrency("USD")}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${
+                currency === "USD"
+                  ? "bg-[#9b1d20] text-white shadow-lg"
+                  : "text-gray-500 hover:text-gray-700"
+              }`}
+            >
+              <Globe size={14} className="inline mr-1" /> USD
+            </button>
+          </div>
+        </div>
+
+        {currency === "NGN" ? (
+          /* ── NGN: Zenith Bank Card ── */
+          <div className="bg-[#9b1d20] text-white p-6 rounded-[2rem] shadow-xl relative overflow-hidden group/card max-w-lg mx-auto">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-2xl group-hover/card:bg-white/20 transition-all duration-700" />
+            <p className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60 mb-2">🇳🇬 Naira Payment — Bank Transfer</p>
+            <h3 className="text-xl font-black mb-4 tracking-tight">{bankDetails.bankName}</h3>
+            <div className="space-y-3">
               <div className="flex justify-between items-center opacity-80 pb-2 border-b border-white/10">
-                 <span className="text-[10px] font-bold uppercase opacity-60">Account Name</span>
-                 <span className="font-black text-sm uppercase">{bankDetails.accountName}</span>
+                <span className="text-[10px] font-bold uppercase opacity-60">Account Name</span>
+                <span className="font-black text-sm uppercase">{bankDetails.accountName}</span>
               </div>
-               <button 
+              <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard.writeText(bankDetails.accountNumber);
-                  const btn = document.getElementById('copy-btn-reg');
-                  if (btn) {
-                    const originalText = btn.innerHTML;
-                    btn.innerHTML = 'COPIED!';
-                    setTimeout(() => { btn.innerHTML = originalText; }, 2000);
-                  }
-                }}
+                onClick={handleCopy}
                 className="w-full flex justify-between items-center bg-white/10 p-3 rounded-2xl backdrop-blur-sm hover:bg-white/20 transition-all active:scale-[0.98] group/btn"
               >
-                 <div className="text-left">
-                   <span className="text-[10px] font-bold uppercase opacity-60 block">Account Number</span>
-                   <span className="text-xl font-black tracking-tighter">{bankDetails.accountNumber}</span>
-                 </div>
-                 <div id="copy-btn-reg" className="bg-white/10 px-3 py-1.5 rounded-xl text-[10px] font-black tracking-widest uppercase transition-all group-hover/btn:bg-white group-hover/btn:text-[#9b1d20]">
-                    Copy
-                 </div>
+                <div className="text-left">
+                  <span className="text-[10px] font-bold uppercase opacity-60 block">Account Number</span>
+                  <span className="text-xl font-black tracking-tighter">{bankDetails.accountNumber}</span>
+                </div>
+                <div className="bg-white/10 px-3 py-1.5 rounded-xl text-[10px] font-black tracking-widest uppercase transition-all group-hover/btn:bg-white group-hover/btn:text-[#9b1d20] flex items-center gap-1.5">
+                  {copied ? (
+                    <><Check size={14} /> Copied</>
+                  ) : (
+                    <><Copy size={14} /> Copy</>
+                  )}
+                </div>
               </button>
-           </div>
-        </div>
+            </div>
+            <p className="text-[9px] opacity-50 mt-4 text-center font-medium">
+              After payment, upload your receipt below
+            </p>
+          </div>
+        ) : (
+          /* ── USD: Paystack Card ── */
+          <div className="bg-white border-2 border-[#9b1d20]/10 p-6 rounded-[2rem] shadow-xl relative overflow-hidden group/card max-w-lg mx-auto">
+            <div className="absolute top-0 right-0 w-32 h-32 bg-[#9b1d20]/5 rounded-full -mr-16 -mt-16 blur-2xl group-hover/card:bg-[#9b1d20]/10 transition-all duration-700" />
+            <p className="text-[10px] font-black uppercase tracking-[0.3em] text-[#9b1d20] mb-3">🌍 USD Payment — Online</p>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 bg-[#9b1d20] rounded-2xl flex items-center justify-center flex-shrink-0">
+                <CreditCard size={20} className="text-white" />
+              </div>
+              <div>
+                <h3 className="text-lg font-black text-gray-900 tracking-tight">Paystack</h3>
+                <p className="text-[9px] font-bold text-gray-400 uppercase tracking-wider">Secure Online Payment</p>
+              </div>
+            </div>
+            <div className="space-y-2 mb-5 text-left">
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                <span>Accepts Visa, Mastercard, Amex</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                <span>Payment processed in USD</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-gray-600">
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                <span>Instant confirmation receipt</span>
+              </div>
+            </div>
+            <a
+              href="https://paystack.shop/pay/luconf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full flex items-center justify-center gap-2 px-5 py-3.5 bg-[#9b1d20] text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-red-900/20 hover:shadow-2xl hover:-translate-y-0.5 active:scale-[0.98] transition-all group/btn"
+            >
+              <CreditCard size={16} />
+              Pay Now with Paystack
+              <ExternalLink size={14} className="opacity-60 group-hover/btn:translate-x-0.5 transition-transform" />
+            </a>
+            <p className="text-[9px] text-gray-400 mt-3 text-center font-medium">
+              After payment, upload your receipt below
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
-        
+
         {/* Left Column */}
         <div className="space-y-6">
-          
+
           <div className="space-y-2">
             <label htmlFor="FullName" className="text-sm font-bold text-gray-800">
               Full Name <span className="text-red-500">*</span>
@@ -203,7 +283,7 @@ export const ParticipantRegistrationForm: React.FC = () => {
 
         {/* Right Column */}
         <div className="space-y-6">
-          
+
           <div className="space-y-2">
             <label htmlFor="Affiliation" className="text-sm font-bold text-gray-800">
               Affiliation (LUC/Other) <span className="text-red-500">*</span>
@@ -278,7 +358,7 @@ export const ParticipantRegistrationForm: React.FC = () => {
               )}
             </Button>
           </div>
-          
+
         </div>
       </div>
     </form>
