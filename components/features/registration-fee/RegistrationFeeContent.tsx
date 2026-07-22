@@ -40,8 +40,8 @@ export const RegistrationFeeContent: React.FC = () => {
   };
 
   const ngnPrices = {
-    delegate: settings?.registration_prices?.delegateLocal || "100,000",
-    scholar: settings?.registration_prices?.scholarLocal || "100,000",
+    delegate: settings?.registration_prices?.delegateLocal || "45,000",
+    scholar: settings?.registration_prices?.scholarLocal || "45,000",
     student: settings?.registration_prices?.studentLocal || "45,000",
   };
   const usdPrices = {

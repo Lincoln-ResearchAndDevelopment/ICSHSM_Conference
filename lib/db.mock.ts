@@ -34,9 +34,9 @@ tables.set("conference_settings", [
     id: "default-4",
     key_name: "registration_prices",
     value: JSON.stringify({
-      delegateLocal: "100,000",
+      delegateLocal: "45,000",
       delegateInt: "100",
-      scholarLocal: "100,000",
+      scholarLocal: "45,000",
       scholarInt: "100",
       studentLocal: "45,000",
       studentInt: "100"

@@ -28,9 +28,9 @@ export default function RegistrationSection({ feesData }: { feesData?: FeesConte
     accountNumber: "1311031521",
   };
 
-  const dl = settings?.registration_prices?.delegateLocal || "100,000";
+  const dl = settings?.registration_prices?.delegateLocal || "45,000";
   const di = settings?.registration_prices?.delegateInt || "100";
-  const sl = settings?.registration_prices?.scholarLocal || "100,000";
+  const sl = settings?.registration_prices?.scholarLocal || "45,000";
   const si = settings?.registration_prices?.scholarInt || "100";
   const stl = settings?.registration_prices?.studentLocal || "45,000";
   const sti = settings?.registration_prices?.studentInt || "100";
