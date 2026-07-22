@@ -9,15 +9,13 @@ import "@fontsource/plus-jakarta-sans/800.css";
 import { Mail, Smartphone, MapPin, ExternalLink, Copy, Check, CreditCard, Globe } from "lucide-react";
 import { useSettings } from "@/lib/context/SettingsContext";
 
-interface FeeItem {
-  type: string;
-  early: string;
-  normal: string;
-}
-
 interface FeesContent {
   description?: string;
-  rates?: FeeItem[];
+}
+
+interface RateItem {
+  type: string;
+  price: string;
 }
 
 export default function RegistrationSection({ feesData }: { feesData?: FeesContent }) {
@@ -38,16 +36,16 @@ export default function RegistrationSection({ feesData }: { feesData?: FeesConte
   const [currency, setCurrency] = useState<"NGN" | "USD">("NGN");
   const [copied, setCopied] = useState(false);
 
-  const ngnRates = [
-    { type: "Delegates (Nigeria)", early: `₦${dl}`, normal: `₦${dl}` },
-    { type: "Research Scholars", early: `₦${sl}`, normal: `₦${sl}` },
-    { type: "Students (Nigeria)", early: `₦${stl}`, normal: `₦${stl}` },
+  const ngnRates: RateItem[] = [
+    { type: "Delegates (Nigeria)", price: `₦${dl}` },
+    { type: "Research Scholars", price: `₦${sl}` },
+    { type: "Students (Nigeria)", price: `₦${stl}` },
   ];
 
-  const usdRates = [
-    { type: "Delegates (International)", early: `USD ${di}`, normal: `USD ${di}` },
-    { type: "Research Scholars", early: `USD ${si}`, normal: `USD ${si}` },
-    { type: "Students (International)", early: `USD ${sti}`, normal: `USD ${sti}` },
+  const usdRates: RateItem[] = [
+    { type: "Delegates (International)", price: `USD ${di}` },
+    { type: "Research Scholars", price: `USD ${si}` },
+    { type: "Students (International)", price: `USD ${sti}` },
   ];
 
   const rates = currency === "NGN" ? ngnRates : usdRates;
@@ -95,7 +93,7 @@ export default function RegistrationSection({ feesData }: { feesData?: FeesConte
           </div>
         </div>
 
-        {/* Fee Cards */}
+        {/* Fee Cards — one clean price per card */}
         <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 text-left mb-10">
           {rates.map((rate, idx) => (
             <div
@@ -110,19 +108,11 @@ export default function RegistrationSection({ feesData }: { feesData?: FeesConte
                   {idx + 1}
                 </div>
               </div>
-              <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-2xl group-hover:bg-red-50/50 transition-colors">
-                  <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest">
-                    Early Bird Rate
-                  </span>
-                  <span className="text-xl font-black text-[#9b1d20]">{rate.early}</span>
-                </div>
-                <div className="flex items-center justify-between p-4 bg-white/50 rounded-2xl">
-                  <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest">
-                    Normal Rate
-                  </span>
-                  <span className="text-xl font-black text-gray-900">{rate.normal}</span>
-                </div>
+              <div className="p-5 bg-gray-50 rounded-2xl group-hover:bg-red-50/50 transition-colors text-center">
+                <span className="text-[10px] font-black uppercase text-gray-400 tracking-widest block mb-1">
+                  Registration Fee
+                </span>
+                <span className="text-3xl font-black text-[#9b1d20]">{rate.price}</span>
               </div>
             </div>
           ))}
