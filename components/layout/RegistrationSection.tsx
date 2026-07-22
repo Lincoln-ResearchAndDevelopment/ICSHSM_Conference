@@ -7,6 +7,7 @@ import "@fontsource/plus-jakarta-sans/600.css";
 import "@fontsource/plus-jakarta-sans/700.css";
 import "@fontsource/plus-jakarta-sans/800.css";
 import { Mail, Smartphone, MapPin, ExternalLink, Copy, Check, CreditCard, Globe } from "lucide-react";
+import { useSettings } from "@/lib/context/SettingsContext";
 
 interface FeeItem {
   type: string;
@@ -20,29 +21,39 @@ interface FeesContent {
 }
 
 export default function RegistrationSection({ feesData }: { feesData?: FeesContent }) {
+  const { settings } = useSettings();
+  const bankDetails = settings?.bank_details || {
+    bankName: "Zenith Bank",
+    accountName: "Lincoln R&D Business LTD",
+    accountNumber: "1311031521",
+  };
+
+  const dl = settings?.registration_prices?.delegateLocal || "100,000";
+  const di = settings?.registration_prices?.delegateInt || "100";
+  const sl = settings?.registration_prices?.scholarLocal || "100,000";
+  const si = settings?.registration_prices?.scholarInt || "100";
+  const stl = settings?.registration_prices?.studentLocal || "45,000";
+  const sti = settings?.registration_prices?.studentInt || "100";
+
   const [currency, setCurrency] = useState<"NGN" | "USD">("NGN");
   const [copied, setCopied] = useState(false);
 
-  const ngnRates = (feesData?.rates || [
-    { type: "Delegates (Nigeria)", early: "₦100,000", normal: "₦100,000" },
-    { type: "Research Scholars", early: "₦100,000", normal: "₦100,000" },
-    { type: "Students (Nigeria)", early: "₦45,000", normal: "₦45,000" },
-  ]).map(rate => ({
-    ...rate,
-    early: rate.early.replace("45,000", "45,000"),
-    normal: rate.normal.replace("100,000", "100,000")
-  }));
+  const ngnRates = [
+    { type: "Delegates (Nigeria)", early: `₦${dl}`, normal: `₦${dl}` },
+    { type: "Research Scholars", early: `₦${sl}`, normal: `₦${sl}` },
+    { type: "Students (Nigeria)", early: `₦${stl}`, normal: `₦${stl}` },
+  ];
 
   const usdRates = [
-    { type: "Delegates (International)", early: "USD 100", normal: "USD 100" },
-    { type: "Research Scholars", early: "USD 100", normal: "USD 100" },
-    { type: "Students (International)", early: "USD 100", normal: "USD 100" },
+    { type: "Delegates (International)", early: `USD ${di}`, normal: `USD ${di}` },
+    { type: "Research Scholars", early: `USD ${si}`, normal: `USD ${si}` },
+    { type: "Students (International)", early: `USD ${sti}`, normal: `USD ${sti}` },
   ];
 
   const rates = currency === "NGN" ? ngnRates : usdRates;
 
   const handleCopy = () => {
-    navigator.clipboard.writeText("1311031521");
+    navigator.clipboard.writeText(bankDetails.accountNumber);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -125,11 +136,11 @@ export default function RegistrationSection({ feesData }: { feesData?: FeesConte
             <p className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60 mb-4">
               🇳🇬 Naira Payment — Bank Transfer
             </p>
-            <h3 className="text-2xl font-black mb-6 tracking-tight">Zenith Bank</h3>
+            <h3 className="text-2xl font-black mb-6 tracking-tight">{bankDetails.bankName}</h3>
             <div className="space-y-4">
               <div className="flex justify-between items-center opacity-80 pb-2 border-b border-white/10">
                 <span className="text-[10px] font-bold uppercase opacity-60">Account Name</span>
-                <span className="font-black text-sm uppercase">Lincoln R&D Business LTD</span>
+                <span className="font-black text-sm uppercase">{bankDetails.accountName}</span>
               </div>
               <button
                 type="button"
@@ -138,7 +149,7 @@ export default function RegistrationSection({ feesData }: { feesData?: FeesConte
               >
                 <div className="text-left">
                   <span className="text-[10px] font-bold uppercase opacity-60 block">Account Number</span>
-                  <span className="text-2xl font-black tracking-tighter">1311031521</span>
+                  <span className="text-2xl font-black tracking-tighter">{bankDetails.accountNumber}</span>
                 </div>
                 <div className="bg-white/10 px-4 py-2 rounded-xl text-[10px] font-black tracking-widest uppercase transition-all group-hover/btn:bg-white group-hover/btn:text-[#9b1d20] flex items-center gap-1.5">
                   {copied ? (

@@ -53,9 +53,9 @@ export function AdminSettings() {
   const [confirmPassword, setConfirmPassword] = useState("");
 
   // Pricing state
-  const [delegateLocal, setDelegateLocal] = useState("45,000");
+  const [delegateLocal, setDelegateLocal] = useState("100,000");
   const [delegateInt, setDelegateInt] = useState("100");
-  const [scholarLocal, setScholarLocal] = useState("45,000");
+  const [scholarLocal, setScholarLocal] = useState("100,000");
   const [scholarInt, setScholarInt] = useState("100");
   const [studentLocal, setStudentLocal] = useState("45,000");
   const [studentInt, setStudentInt] = useState("100");
@@ -82,9 +82,9 @@ export function AdminSettings() {
       }
 
       if (settings.registration_prices) {
-        setDelegateLocal(settings.registration_prices.delegateLocal || "45,000");
+        setDelegateLocal(settings.registration_prices.delegateLocal || "100,000");
         setDelegateInt(settings.registration_prices.delegateInt || "100");
-        setScholarLocal(settings.registration_prices.scholarLocal || "45,000");
+        setScholarLocal(settings.registration_prices.scholarLocal || "100,000");
         setScholarInt(settings.registration_prices.scholarInt || "100");
         setStudentLocal(settings.registration_prices.studentLocal || "45,000");
         setStudentInt(settings.registration_prices.studentInt || "100");
