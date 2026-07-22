@@ -55,7 +55,6 @@ interface SendEmailParams {
 }
 
 async function sendEmail({ to, subject, html }: SendEmailParams) {
-  // 1. Try Gmail SMTP (primary — no domain verification needed)
   const transporter = getTransporter();
   if (transporter) {
     try {
@@ -72,7 +71,6 @@ async function sendEmail({ to, subject, html }: SendEmailParams) {
     }
   }
 
-  // 2. Try Resend as fallback
   if (isResendEnabled && resend) {
     try {
       const { error } = await resend.emails.send({
@@ -89,14 +87,23 @@ async function sendEmail({ to, subject, html }: SendEmailParams) {
     }
   }
 
-  // 3. Nothing worked — log why
   const reason = !transporter
     ? `Gmail not configured: ${_transporterError || "check GMAIL_USER + GMAIL_APP_PASSWORD"}`
     : "All transports failed";
   console.warn(`[Email] SKIPPED "${subject}" to ${to} — ${reason}`);
-  // Email is non-blocking — return "success" so forms don't error
   return { success: false, error: reason };
 }
+
+// ── Footer signature block ───────────────────────────────────
+const EMAIL_FOOTER = `
+<hr style="border: 0; border-top: 1px solid #eee; margin: 24px 0;">
+<p style="margin: 0 0 4px; font-size: 13px; font-weight: 700; color: #9b1d20;">Conference Secretariat</p>
+<p style="margin: 0 0 2px; font-size: 12px; color: #333;">1st International Conference on Sustainable Healthcare and Health Systems Management (ICSHSM 2026)</p>
+<p style="margin: 0; font-size: 12px; color: #666;">
+  Email: <a href="mailto:info@icshsm.org" style="color: #9b1d20;">info@icshsm.org</a> ·
+  <a href="mailto:idrisahmed@lincoln.edu.my" style="color: #9b1d20;">idrisahmed@lincoln.edu.my</a>
+</p>
+`;
 
 // ── Public API ────────────────────────────────────────────────
 
@@ -110,28 +117,81 @@ export async function sendApprovalEmail(to: string, fullName: string) {
         <p style="margin: 0;"><strong>Status:</strong> Approved</p>
       </div>
       <p>We look forward to seeing you at the conference!</p>
-      <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
-      <p style="font-size: 12px; color: #666;">ICSHSM 2026 — Lincoln University College, Nigeria</p>
+      ${EMAIL_FOOTER}
     </div>
   `;
   return await sendEmail({ to, subject: "Registration Approved - ICSHSM 2026", html });
 }
 
-export async function sendSubmissionConfirmation(to: string, fullName: string, isAbstract: boolean = false) {
+/**
+ * Send confirmation email with context-aware text.
+ * @param type - "registration" | "abstract" | "both"
+ */
+export async function sendSubmissionConfirmation(
+  to: string,
+  fullName: string,
+  type: "registration" | "abstract" | "both" = "registration"
+) {
+  const isReg = type === "registration";
+  const isAbs = type === "abstract";
+  const isBoth = type === "both";
+
+  const subject = isAbs
+    ? `Abstract Submission Received - ${fullName}`
+    : isBoth
+    ? `Registration & Abstract Received - ${fullName}`
+    : `Registration Received - ${fullName}`;
+
+  const heading = isAbs
+    ? "Abstract Submission Received"
+    : isBoth
+    ? "Registration & Abstract Submission Received"
+    : "Registration Received";
+
+  const body = isAbs
+    ? `<p>Dear ${fullName},</p>
+       <p>Thank you for submitting your abstract to the <strong>1st International Conference on Sustainable Healthcare and Health Systems Management (ICSHSM 2026)</strong>.</p>
+       <p>We are pleased to confirm that your abstract has been successfully received and has been forwarded to the Scientific Committee for review.</p>
+       <p>You can expect to receive an acknowledgement of abstract review and acceptance decision after the evaluation process.</p>`
+
+    : isBoth
+    ? `<p>Dear ${fullName},</p>
+       <p>Thank you for registering for <strong>ICSHSM 2026</strong> and for submitting your abstract.</p>
+       <p>We are pleased to confirm that your registration and abstract have been successfully received. Your submission has been forwarded to the Scientific Committee for review.</p>
+       <p>You can expect to receive:</p>
+       <ul style="padding-left: 20px; color: #333; font-size: 14px;">
+         <li style="margin-bottom: 8px;">An acknowledgement of abstract review and acceptance decision after the evaluation process.</li>
+         <li style="margin-bottom: 8px;">Further information regarding conference registration, presentation guidelines, and the conference programme in due course.</li>
+       </ul>`
+
+    : `<p>Dear ${fullName},</p>
+       <p>Thank you for registering for the <strong>1st International Conference on Sustainable Healthcare and Health Systems Management (ICSHSM 2026)</strong>.</p>
+       <p>We are pleased to confirm that your registration has been successfully received.</p>
+       <p>Further information regarding the conference programme and presentation guidelines will be shared in due course.</p>`;
+
+  const closing = isAbs
+    ? `<p>If any additional information or revisions are required, a member of the conference secretariat will contact you.</p>
+       <p>We sincerely appreciate your interest in participating in ICSHSM 2026 and look forward to welcoming you to this inaugural international conference.</p>
+       <p>Should you have any questions, please do not hesitate to contact the Conference Secretariat.</p>`
+    : isBoth
+    ? `<p>If any additional information or revisions are required, a member of the conference secretariat will contact you.</p>
+       <p>We sincerely appreciate your interest in participating in ICSHSM 2026 and look forward to welcoming you to this inaugural international conference.</p>
+       <p>Should you have any questions, please do not hesitate to contact the Conference Secretariat.</p>`
+    : `<p>We look forward to welcoming you to this inaugural international conference.</p>
+       <p>Should you have any questions, please do not hesitate to contact the Conference Secretariat.</p>`;
+
   const html = `
-    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #eee; border-radius: 10px;">
-      <h2 style="color: #2563eb;">Submission Received</h2>
-      <p>Dear ${fullName},</p>
-      <p>Thank you for your ${isAbstract ? 'abstract submission' : 'registration'} for <strong>ICSHSM 2026</strong>.</p>
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #eee; border-radius: 10px;">
+      <h2 style="color: #2563eb; margin-top: 0;">${heading}</h2>
+      ${body}
       <div style="background-color: #eff6ff; padding: 15px; border-radius: 8px; margin: 20px 0;">
         <p style="margin: 0;"><strong>Status:</strong> Under Review</p>
       </div>
-      <p>Our team will review your submission and contact you shortly.</p>
-      <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
-      <p style="font-size: 12px; color: #666;">ICSHSM 2026 — Lincoln University College, Nigeria</p>
+      ${closing}
+      ${EMAIL_FOOTER}
     </div>
   `;
-  const subject = isAbstract ? `Abstract Received - ${fullName}` : `Registration Received - ${fullName}`;
+
   return await sendEmail({ to, subject, html });
 }
 
@@ -142,8 +202,7 @@ export async function sendNewsletterWelcome(to: string) {
       <p>Hello,</p>
       <p>Thank you for subscribing to the <strong>ICSHSM 2026</strong> newsletter.</p>
       <p>You will now receive the latest updates directly in your inbox.</p>
-      <hr style="border: 0; border-top: 1px solid #eee; margin: 20px 0;">
-      <p style="font-size: 12px; color: #666;">ICSHSM 2026 — Lincoln University College, Nigeria</p>
+      ${EMAIL_FOOTER}
     </div>
   `;
   return await sendEmail({ to, subject: "Welcome to ICSHSM 2026 Newsletter", html });

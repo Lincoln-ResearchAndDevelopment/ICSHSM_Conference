@@ -155,9 +155,10 @@ export async function submitRegistration(formData: FormData) {
       ]
     );
 
-    // 5. Send confirmation email
+    // 5. Send confirmation email — context-aware
     try {
-      await sendSubmissionConfirmation(email, fullName, false);
+      const hasAbstract = abstractTitle && abstractTitle.trim().length > 0;
+      await sendSubmissionConfirmation(email, fullName, hasAbstract ? "both" : "registration");
     } catch (emailErr) {
       console.error("Non-blocking email error:", emailErr);
     }
@@ -210,7 +211,7 @@ export async function submitAbstract(formData: FormData) {
 
     // 3. Send confirmation email
     try {
-      await sendSubmissionConfirmation(email, fullName, true);
+      await sendSubmissionConfirmation(email, fullName, "abstract");
     } catch (emailErr) {
       console.error("Non-blocking email error:", emailErr);
     }
