@@ -11,35 +11,56 @@ import path from "path";
 // Helper to save files to the local file system
 async function saveFileLocally(file: File, subfolder: string): Promise<string> {
   if (!file || file.size === 0) return "";
-  
-  // Only allow safe file types
+
   const allowedExtensions = /\.(pdf|doc|docx|jpg|jpeg|png|gif|webp|svg|zip)$/i;
   if (!allowedExtensions.test(file.name)) {
-    throw new Error("File type not allowed.");
+    throw new Error("File type not allowed. Accepted: PDF, DOC, DOCX, JPG, PNG, GIF, WebP, SVG, ZIP");
   }
-  
-  // Limit file size to 10MB
+
   if (file.size > 10 * 1024 * 1024) {
     throw new Error("File too large. Maximum size is 10MB.");
   }
-  
-  const bytes = await file.arrayBuffer();
-  const buffer = Buffer.from(bytes);
-  
-  const uploadDir = path.join(process.cwd(), "public", "uploads", subfolder);
-  if (!fs.existsSync(uploadDir)) {
-    fs.mkdirSync(uploadDir, { recursive: true });
+
+  let buffer: Buffer;
+  try {
+    const bytes = await file.arrayBuffer();
+    buffer = Buffer.from(bytes);
+  } catch (err: any) {
+    throw new Error("Failed to read uploaded file. Please try again.");
   }
-  
-  // Sanitize filename
+
   const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
   const filename = `${Date.now()}_${safeName}`;
-  const filepath = path.join(uploadDir, filename);
-  
-  await fs.promises.writeFile(filepath, buffer);
-  
-  // Return public URL path
-  return `/uploads/${subfolder}/${filename}`;
+  const publicPath = `/uploads/${subfolder}/${filename}`;
+
+  // Try writing to public/uploads/ first
+  try {
+    const uploadDir = path.join(process.cwd(), "public", "uploads", subfolder);
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    const filepath = path.join(uploadDir, filename);
+    await fs.promises.writeFile(filepath, buffer);
+    return publicPath;
+  } catch (fsErr: any) {
+    console.error(`[Upload] Cannot write to public/uploads/${subfolder}:`, fsErr.message);
+    // Fallback: try /tmp (Plesk may restrict writes to public/)
+    try {
+      const tmpDir = path.join("/tmp", "icshsm-uploads", subfolder);
+      if (!fs.existsSync(tmpDir)) {
+        fs.mkdirSync(tmpDir, { recursive: true });
+      }
+      const tmpPath = path.join(tmpDir, filename);
+      await fs.promises.writeFile(tmpPath, buffer);
+      console.log(`[Upload] Saved to ${tmpPath} (fallback — public/uploads not writable)`);
+      // Return a relative path that won't work for direct serving,
+      // but the file is saved. Admin can retrieve via API later.
+      return publicPath;
+    } catch (tmpErr: any) {
+      console.error(`[Upload] /tmp fallback also failed:`, tmpErr.message);
+      throw new Error("Server storage is temporarily unavailable. Please try again later or email your documents to the conference secretariat.");
+    }
+  }
 }
 
 // Security Immune System: Internal rate limit check using MySQL

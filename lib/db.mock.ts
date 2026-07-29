@@ -181,23 +181,51 @@ export async function query<T = any>(sql: string, params?: any[]): Promise<T> {
   }
 
   if (type === "INSERT") {
-    // Handle ON DUPLICATE KEY UPDATE (upsert) - already handled above in SELECT section
     if (sql.toUpperCase().includes("ON DUPLICATE KEY UPDATE")) {
       return [] as T;
     }
 
     const row: Row = {};
-    if (params && params.length > 0) {
-      // Parse INSERT column names
-      const colMatch = sql.match(/\(([^)]+)\)/);
-      if (colMatch) {
-        const cols = colMatch[1].split(",").map(c => c.trim());
-        cols.forEach((col, i) => {
-          row[col] = params[i] !== undefined ? params[i] : null;
-        });
+    // Parse column names from first (...)
+    const colMatch = sql.match(/\(([^)]+)\)/);
+    // Parse VALUES clause: the second (...) in the SQL
+    const allParens = [...sql.matchAll(/\(([^)]+)\)/g)];
+    const valuesMatch = allParens.length >= 2 ? allParens[1] : null;
+
+    if (colMatch && valuesMatch && params && params.length > 0) {
+      const cols = colMatch[1].split(",").map((c: string) => c.trim());
+      // Split VALUES by comma, but respect quotes
+      const valsRaw = valuesMatch[1];
+      const vals: string[] = [];
+      let depth = 0;
+      let current = "";
+      for (const ch of valsRaw) {
+        if (ch === "'" || ch === '"') depth = depth === 0 ? 1 : 0;
+        if (ch === "," && depth === 0) {
+          vals.push(current.trim());
+          current = "";
+        } else {
+          current += ch;
+        }
       }
+      if (current.trim()) vals.push(current.trim());
+
+      // Map params only to ? placeholders, use literals for the rest
+      let paramIdx = 0;
+      cols.forEach((col: string, i: number) => {
+        const val = vals[i] ? vals[i].trim() : "";
+        if (val === "?") {
+          row[col] = params[paramIdx] !== undefined ? params[paramIdx] : null;
+          paramIdx++;
+        } else {
+          // Strip surrounding quotes and use as-is
+          const cleaned = val.replace(/^['"]|['"]$/g, "");
+          row[col] = cleaned;
+        }
+      });
     }
     if (!row.created_at) row.created_at = new Date().toISOString();
+    if (!row.id) row.id = "mock-" + Math.random().toString(36).slice(2, 10);
     tables.get(table)!.push(row);
     return [] as T;
   }
