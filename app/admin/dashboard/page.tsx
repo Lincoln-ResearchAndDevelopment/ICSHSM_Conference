@@ -4,6 +4,8 @@ import Link from "next/link";
 import { getDashboardStats, getConferenceSettings } from "./actions";
 import { SystemToggles } from "@/components/admin/features/SystemToggles";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardPage() {
   const [{ stats: dbStats, recentRegistrations, recentIrregularities }, settings] = await Promise.all([
     getDashboardStats(),
