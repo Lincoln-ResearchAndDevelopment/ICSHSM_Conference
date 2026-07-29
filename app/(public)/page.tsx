@@ -8,6 +8,9 @@ import Partners from "@/components/layout/Partners";
 import RegistrationSection from "@/components/layout/RegistrationSection";
 import { getHomepageContent } from "@/lib/actions/public";
 
+// Admin changes (settings, pricing, content) must show live — no rebuild needed.
+export const dynamic = "force-dynamic";
+
 export default async function Home() {
   const content = await getHomepageContent();
 

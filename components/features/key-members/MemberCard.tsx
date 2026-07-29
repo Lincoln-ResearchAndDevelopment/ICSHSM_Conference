@@ -1,6 +1,5 @@
 "use client";
 import React, { useState } from "react";
-import Image from "next/image";
 import { cn } from "@/lib/utils/cn";
 import { Award, ChevronDown, ChevronUp } from "lucide-react";
 
@@ -34,14 +33,12 @@ export const MemberCard: React.FC<MemberCardProps> = ({ member, index }) => {
     >
       {/* Photo — small portrait crop, fixed size */}
       <div className="w-[110px] h-[110px] flex-shrink-0 rounded-lg overflow-hidden bg-gray-100">
-        <Image
-          src={member.imageUrl}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={`${member.imageUrl}${member.imageUrl.includes("?") ? "&" : "?"}v=${member.id.slice(0, 8)}`}
           alt={member.name}
-          width={110}
-          height={110}
           className="object-cover w-full h-full"
-          unoptimized
-          priority={index < 3}
+          loading={index < 3 ? "eager" : "lazy"}
         />
       </div>
 

@@ -1,9 +1,16 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Security headers
+  // Security + cache headers
   async headers() {
     return [
+      {
+        // Uploaded assets: no long-term caching — admin edits must show immediately
+        source: "/uploads/(.*)",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, must-revalidate" },
+        ],
+      },
       {
         source: "/(.*)",
         headers: [

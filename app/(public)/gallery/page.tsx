@@ -5,6 +5,8 @@ import { SquigglyLine } from "@/components/ui/SquigglyLine";
 import { Camera, ImageOff } from "lucide-react";
 import { getGalleryItems } from "@/lib/actions/public";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Gallery | ICSHSM 2026",
   description: "View the gallery of previous ICSHSM events and our organizing committee.",

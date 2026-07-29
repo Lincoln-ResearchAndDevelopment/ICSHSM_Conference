@@ -5,6 +5,10 @@ import { SquigglyLine } from "@/components/ui/SquigglyLine";
 import { Users } from "lucide-react";
 import { query } from "@/lib/db";
 
+// Force dynamic rendering — never cache this page.
+// Admin edits must reflect immediately without a rebuild.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "Key Members | ICSHSM 2026",
   description:
